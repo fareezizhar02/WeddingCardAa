@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Viaoda; src: url(/fonts/ViaodaLibre-Regular.ttf); }
+  body { margin: 0; background: transparent; }
+  .piece { position: relative; overflow: hidden; }
+  .piece > * { position: absolute; left: 0; top: 0; overflow: visible; }
+</style>
+<body></body>
+<script type="importmap">
+  { "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+<script type="module">
+import * as K from './lib3d.js';
+const { PI, sin, cos, abs } = Math;
+await document.fonts.load('40px Viaoda');
+
+const INK = '#5a1020', CREAM = '#fcf7f0';
+const VELVET = '#5c0d1c';
+const body = document.body;
+
+/** Starts a piece of artwork, `w` x `h` design pixels. */
+let piece;
+const begin = (id, w, h) => {
+  piece = document.createElement('div');
+  piece.className = 'piece';
+  piece.id = id;
+  piece.style.cssText = `width:${w}px;height:${h}px`;
+  body.append(piece);
+  K.reseed(id.length * 977 + 13);
+};
+const put = (el, x = 0, y = 0, css = '') => {
+  el.style.cssText += `;left:${x}px;top:${y}px;${css}`;
+  piece.append(el);
+  return el;
+};
+/** Moves finished elements of `piece` into a piece of their own, cropped to a
+    box, so that the app can move them at another speed (see parallax.dart). */
+const layer = (id, indexes, x, y, w, h) => {
+  const from = piece, els = indexes.map((i) => from.children[i]);
+  piece = document.createElement('div');
+  piece.className = 'piece';
+  piece.id = id;
+  piece.style.cssText = `width:${w}px;height:${h}px`;
+  body.append(piece);
+  for (const el of els) {
+    el.style.left = `${(parseFloat(el.style.left) || 0) - x}px`;
+    el.style.top = `${(parseFloat(el.style.top) || 0) - y}px`;
+    piece.append(el);
+  }
+  piece = from;
+};
+let uid = 0;
+const svg = (inner, w = 589, h = 1500, css = '') => {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="${css}">${inner}</svg>`;
+  piece.append(t.content.firstChild);
+};
+const SHADOW = 'filter:drop-shadow(0 4px 5px rgba(60,20,20,.28))';
+const SOFT = 'filter:drop-shadow(0 3px 4px rgba(60,20,20,.2))';
+const three = (x, y, w, h, build, css = SHADOW, opt) => put(K.render(w, h, build, opt), x, y, css);
+
+/** Smooth closed or open path through points. */
+const spline = (p, closed = true) => {
+  const n = p.length, at = (i) => (closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))]);
+  let d = `M${p[0]}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    d += `C${b[0] + (c[0] - a[0]) / 6} ${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6} ${c[1] - (e[1] - b[1]) / 6} ${c}`;
+  }
+  return d + (closed ? 'Z' : '');
+};
+const ring = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * 2 * PI, i));
+
+// --- Line and flat artwork ----------------------------------------------
+
+/** Pale leafy sprig with tiny white buds. */
+const sprig = (x, y, len, angle, color = '#b9b89a') => {
+  let s = '';
+  const stem = [];
+  for (let i = 0; i <= 8; i++) stem.push([len * i / 8, 10 * sin(i / 8 * 2.4)]);
+  s += `<path d="${spline(stem, false)}" fill="none" stroke="${color}" stroke-width="1.2"/>`;
+  for (let i = 1; i <= 8; i++) for (const k of [-1, 1]) {
+    const [px, py] = stem[i], l = (1.2 - i / 11) * len * 0.24, a = k * (38 + K.rand(-9, 9));
+    s += `<path transform="translate(${px} ${py}) rotate(${a})" d="M0 0Q${l * .5} ${-l * .24} ${l} 0Q${l * .5} ${l * .2} 0 0Z" fill="${color}" opacity="${K.rand(.55, .9)}"/>`;
+    if (i > 3) s += `<circle cx="${px + 5 + l * .5}" cy="${py + k * l * .75}" r="1.8" fill="#fffdf6" stroke="#d9d2bd" stroke-width=".5"/>`;
+  }
+  return `<g transform="translate(${x} ${y}) rotate(${angle})">${s}</g>`;
+};
+
+const butterfly = (x, y, s, angle) => {
+  const half = `<path d="M0 -2C6 -20 26 -34 40 -30C46 -27 40 -10 28 -3C40 0 40 16 28 22C18 25 6 12 0 4Z" fill="#1c0508"/>
+    <path d="M3 -4C9 -17 22 -26 34 -25C36 -20 28 -9 19 -5Z" fill="#6d1122"/><path d="M4 2C14 0 28 2 30 9C28 17 20 18 14 13Z" fill="#6d1122"/>
+    <path d="M3 -4L33 -24M3 -4L27 -10M3 -3L36 -17M4 3L29 9M4 3L22 17" stroke="#1c0508" stroke-width="1.5"/>
+    ${[[37, -27], [38, -21], [35, -13], [33, 6], [31, 14], [26, 19]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="1.5" fill="#f5e9e2"/>`).join('')}`;
+  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${s})">${half}<g transform="scale(-.8 1)">${half}</g>
+    <path d="M0 -8Q3 4 0 18Q-3 4 0 -8M0 -8Q5 -18 9 -20M0 -8Q-4 -18 -8 -20" fill="#12020a" stroke="#12020a" stroke-width="1"/></g>`;
+};
+
+/** Engraved peony, for the envelope lining. */
+const peony = (x, y, s, rot = 0) => {
+  let g = '';
+  for (const [n, r, w] of [[9, 30, 15], [7, 21, 12], [6, 13, 8], [4, 6, 5]])
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 360 + r * 7;
+      g += `<g transform="rotate(${a})"><path d="M0 0C${-w} ${-r * .4} ${-w * .9} ${-r} ${-w * .25} ${-r * .96}Q0 ${-r * 1.12} ${w * .3} ${-r * .97}C${w} ${-r} ${w} ${-r * .4} 0 0Z" fill="#f1e2d6" stroke="#a5435a" stroke-width="1"/>
+        ${[-.5, -.2, .1, .4].map((k) => `<path d="M${k * w * .6} ${-r * .35}Q${k * w} ${-r * .7} ${k * w * .9} ${-r * .88}" fill="none" stroke="#b8627a" stroke-width=".7"/>`).join('')}</g>`;
+    }
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${g}</g>`;
+};
+const toileLeaf = (x, y, s, rot) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" fill="#d9a0ab" stroke="#a5435a" stroke-width=".8">
+  ${[0, 1, 2, 3].map((i) => [-1, 1].map((k) => `<path transform="translate(${i * 11} 0) rotate(${k * 42})" d="M0 0Q9 -7 20 0Q9 6 0 0M2 0H17"/>`).join('')).join('')}
+  <path d="M-4 0H46M46 0Q52 -6 60 0Q52 6 46 0" /></g>`;
+const toileBerry = (x, y, s, rot) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+  ${[[0, 0], [7, -4], [7, 4], [14, -8], [14, 0], [14, 8], [21, -4], [21, 5], [28, 0]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3" fill="#c0778a" stroke="#a5435a" stroke-width=".7"/>`).join('')}</g>`;
+
+const paper = `<filter id="paper" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="4"/>
+  <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 -.04"/><feComposite in2="SourceGraphic" operator="in" result="n"/>
+  <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="n"/></feMerge></filter>`;
+const velvetGradient = (id) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5d1220"/><stop offset=".55" stop-color="#4a0c18"/><stop offset="1" stop-color="#390812"/></linearGradient>`;
+
+/** Lace: holes are really cut out, so that what lies behind shows through. */
+const lace = (outline, holes, extra = '') => {
+  const id = `lace${uid++}`;
+  return `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-400" y="-400" width="1400" height="2400"><path d="${outline}" fill="#fff"/>${holes}</mask></defs>
+    <g style="${SHADOW}"><path d="${outline}" fill="#f7f4ef" mask="url(#${id})"/></g>${extra}`;
+};
+const hole = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#000"/>`;
+
+// --- Envelope front used by the RSVP section and the letter --------------
+
+const envelopeShadow = 'filter:drop-shadow(0 6px 8px rgba(50,10,15,.35))';
+
+// =========================================================================
+// Cover: screenshot-like composition, 589 x 930
+// =========================================================================
+begin('cover', 589, 930);
+const silver = () => K.satin('#e6ddd3', 0.36, 0.25);
+three(0, 60, 589, 640, () => [
+  K.silk([[150, 40, -20], [105, 60, 0], [78, 130, 0], [118, 200, 0], [92, 280, 0], [84, 350, 0], [130, 400, 0]], [[0, 40], [.3, 85], [.6, 62], [1, 70]], silver()),
+  K.silk([[400, 330, -20], [470, 385, 0], [430, 450, 0], [462, 520, 0], [500, 560, 0], [440, 600, 0]], [[0, 30], [.3, 74], [.65, 56], [1, 50]], silver()),
+]);
+svg(sprig(165, 170, 105, -100) + sprig(200, 160, 85, -62) + sprig(462, 480, 135, -84) + sprig(440, 420, 100, -58) + sprig(335, 800, 110, -72) + sprig(372, 806, 100, -112));
+three(60, 330, 150, 190, () => [K.creamFlower(66, 70, 46), K.creamFlower(100, 130, 42), K.creamFlower(48, 140, 36)], SOFT);
+three(360, 60, 150, 140, () => K.creamFlower(76, 62, 56), SOFT);
+// Envelope: back, open flap with its printed lining, then the pocket.
+svg(`<defs>${paper}${velvetGradient('v1')}<clipPath id="lining"><path d="M294 47L432 178Q440 188 430 197L294 330L158 197Q148 188 156 178Z"/></clipPath></defs>
+  <g filter="url(#paper)"><path d="M280 38Q294 26 308 38L446 170Q452 176 452 188V412H136V188Q136 176 142 170Z" fill="url(#v1)"/></g>
+  <g clip-path="url(#lining)"><rect x="130" y="20" width="330" height="320" fill="#eee6d8"/>
+    ${peony(286, 168, 1.25, 10)}${toileLeaf(318, 150, 1, -28)}${toileLeaf(250, 150, 1, 208)}${toileLeaf(300, 205, .9, 40)}${toileLeaf(268, 205, .9, 140)}
+    ${toileBerry(296, 124, 1.1, -80)}${toileLeaf(270, 118, .8, -128)}${toileLeaf(318, 112, .7, -50)}${peony(292, 74, .55)}${toileLeaf(285, 92, .5, 150)}
+    ${peony(200, 180, .6, 30)}${toileLeaf(212, 160, .7, -60)}${toileBerry(180, 196, .8, 60)}${toileLeaf(212, 205, .7, 70)}
+    ${peony(386, 184, .62, 12)}${toileLeaf(372, 160, .7, -120)}${toileBerry(392, 205, .8, 110)}${toileLeaf(370, 205, .7, 110)}
+    ${toileBerry(240, 232, .9, 70)}${toileLeaf(330, 240, .8, 80)}${peony(292, 262, .6, 50)}</g>
+  <g filter="url(#paper)"><path d="M136 190L294 330L452 190V412H136Z" fill="url(#v1)"/></g>
+  <path d="M136 190L294 330L452 190" fill="none" stroke="#2c050d" stroke-width="1.4" opacity=".7"/>`, 589, 930, envelopeShadow);
+// Arched card.
+svg(`<defs>${paper}<linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ece2d3"/><stop offset="1" stop-color="#e4d8c7"/></linearGradient></defs>
+  <path d="M174 652V400A120 120 0 0 1 414 400V652Z" fill="#f3ece1"/>
+  <path d="M179 647V400A115 115 0 0 1 409 400V647Z" fill="url(#card)" stroke="${INK}" stroke-width="3" filter="url(#paper)"/>`, 589, 930, SHADOW);
+three(360, 60, 200, 210, () => K.lily(88, 120, 62, 0.35));
+three(20, 230, 110, 110, () => K.maroonFlower(56, 54, 32));
+three(370, 330, 140, 170, () => [K.maroonFlower(68, 86, 50), K.pearl(56, 140, 3), K.pearl(66, 148, 4), K.pearl(78, 142, 3), K.pearl(70, 157, 2.5)]);
+svg([[63, 334, 2.5], [74, 330, 3], [84, 326, 2], [92, 338, 2.5], [70, 344, 2], [82, 347, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#eee7e0" stroke="#cfc6be" stroke-width=".5"/>`).join(''), 589, 930, SOFT);
+three(420, 420, 110, 170, () => Array.from({ length: 16 }, (_, i) => K.pearl(66 - i * 1.6 + 12 * sin(i * .8), 20 + i * 8.6, K.rand(1.8, 4.4))), SOFT);
+three(396, 520, 140, 110, () => [K.creamFlower(48, 66, 38), K.creamFlower(96, 56, 36)], SOFT);
+put(K.seal(), 252, 242, SHADOW + ';width:80px;height:80px');
+svg(butterfly(500, 276, .78, 12) + butterfly(530, 330, .48, 24), 589, 930, SOFT);
+// Key on its tassel.
+three(20, 410, 150, 150, () => {
+  const m = K.fabric(VELVET);
+  return [K.key(46, 124, 92), K.tassel(48, 30, 56, 22, m, 0.42), K.tube([[48, 30, 6], [30, 70, 8], [36, 112, 8], [46, 122, 10]], 1.6, m), K.tube([[48, 30, 4], [62, 8, 4], [54, 2, 4]], 1.4, m)];
+}, SOFT);
+// Date medallion with its tassels.
+three(90, 740, 90, 170, () => {
+  const m = K.fabric('#3a0a18');
+  return [K.ball(43, 18, 8, 8, m), K.tube([[43, 20, 6], [38, 60, 6], [46, 92, 6]], 2.4, m), K.tube([[43, 20, 6], [50, 56, 6], [36, 108, 6]], 2.4, m), K.tassel(50, 92, 46, 17, m, -0.1), K.tassel(36, 112, 48, 17, m, 0.12)];
+}, SOFT);
+three(205, 610, 100, 120, () => [K.creamFlower(48, 72, 36)], SOFT);
+svg(`<defs>${paper}${velvetGradient('v2')}</defs><circle cx="131" cy="648" r="99" fill="url(#v2)" filter="url(#paper)"/>
+  <path d="${spline(ring(72, (a) => [131 + cos(a) * (86 + 3.6 * cos(a * 12)), 648 + sin(a) * (86 + 3.6 * cos(a * 12))]))}" fill="none" stroke="#efe0d2" stroke-width="1.6"/>`, 589, 930, SHADOW);
+three(200, 610, 90, 80, () => K.maroonFlower(43, 40, 30));
+// Lace-edged monogram square.
+{
+  const edge = [], n = 14, a = 361, b = 540, y0 = 614, y1 = 793, st = (b - a) / n;
+  let loops = '', dots = '';
+  for (let i = 0; i < n; i++) for (const [x, y, r] of [[a + st * (i + .5), y0, 180], [a + st * (i + .5), y1, 0], [a, y0 + st * (i + .5), 90], [b, y0 + st * (i + .5), 270]]) {
+    loops += `<circle cx="${x}" cy="${y}" r="${st * .6}"/>`;
+    dots += `<circle cx="${x}" cy="${y}" r="2.1"/>`;
+  }
+  svg(`<defs>${paper}${velvetGradient('v3')}</defs><g fill="#4a0c18">${loops}</g><rect x="${a}" y="${y0}" width="179" height="179" fill="url(#v3)" filter="url(#paper)"/>
+    <g fill="${CREAM}" opacity=".9">${dots}</g><path d="${spline(ring(160, (t) => {
+      const c = cos(t), s = sin(t), m = 81 / Math.max(abs(c), abs(s)), w = 1.8 * cos(t * 40);
+      return [450.5 + c * (m + w), 703.5 + s * (m + w)];
+    }))}" fill="none" stroke="#f3e6d8" stroke-width="2.6" stroke-dasharray="4 1.6"/>`, 589, 930, SHADOW);
+}
+
+// Highest indexes first: moving elements renumbers those after them.
+layer('cover_butterflies', [13], 460, 235, 110, 125);
+layer('cover_flowers', [6, 7, 8, 9], 20, 60, 540, 450);
+layer('cover_back', [0, 1, 2, 3], 0, 30, 589, 800);
+
+// =========================================================================
+// Vinyl, separate so that it can spin
+// =========================================================================
+begin('seal', 80, 80);
+put(K.seal(), 0, 0, 'width:80px;height:80px');
+begin('vinyl', 64, 64);
+svg(`<defs><radialGradient id="vy"><stop offset="0" stop-color="#333"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#vy)"/>
+  ${[28, 25, 22, 19, 16].map((r) => `<circle cx="32" cy="32" r="${r}" fill="none" stroke="#3b3b3b" stroke-width=".6"/>`).join('')}
+  <path d="M32 32L12 8A31 31 0 0 1 24 2ZM32 32L52 56A31 31 0 0 1 40 62Z" fill="#fff" opacity=".13"/><circle cx="32" cy="32" r="11" fill="#c9a3a0"/><path d="M25 30H39M27 35H37" stroke="#7a3f45" stroke-width="1"/><circle cx="32" cy="32" r="1.8" fill="${CREAM}"/>`, 64, 64);
+
+// =========================================================================
+// Ornate countdown frame, 510 x 336
+// =========================================================================
+begin('frame', 510, 336);
+{
+  // One quarter, mirrored. Two parallel lines, beads outside, and scrolls.
+  const outer = [[255, 14], [228, 20], [205, 22], [175, 14], [140, 27], [112, 32], [84, 15], [48, 5], [26, 24], [33, 56], [42, 78], [28, 104], [22, 128], [24, 148], [14, 168]];
+  const inner = [[255, 32], [225, 33], [200, 35], [172, 28], [142, 42], [108, 48], [78, 34], [54, 26], [46, 38], [56, 64], [62, 84], [46, 110], [40, 134], [38, 150], [32, 168]];
+  let beads = '';
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', spline(outer, false));
+  const total = path.getTotalLength(), count = Math.floor(total / 8.6);
+  for (let i = 1; i < count; i++) {
+    const p = path.getPointAtLength((i * total) / count), q = path.getPointAtLength((i * total) / count + 1);
+    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    beads += `<circle cx="${p.x + ((q.y - p.y) / l) * 4.2}" cy="${p.y - ((q.x - p.x) / l) * 4.2}" r="3.2"/>`;
+  }
+  const quarter = `<g fill="none" stroke="${INK}" stroke-linecap="round"><path d="${spline(outer, false)}" stroke-width="2.4"/><path d="${spline(inner, false)}" stroke-width="1.4"/>
+    <g stroke-width="1.3">${beads}</g>
+    <path stroke-width="2" d="M44 24C62 34 80 54 76 82C74 100 58 104 56 92C55 84 64 82 66 88M44 24C70 28 98 44 120 40C134 36 132 24 123 26C117 28 119 35 124 34"/>
+    <path stroke-width="1.8" d="M255 44C238 40 236 58 247 58C253 57 252 49 247 50M255 32C244 30 238 20 246 12C250 8 254 6 255 2M196 34C186 42 168 44 160 36"/>
+    <path stroke-width="1.8" d="M44 168C36 150 54 146 54 157C53 163 46 162 47 157M14 168C10 158 0 158 2 166"/></g>
+    <g fill="${INK}"><path d="M40 20Q56 26 62 44Q46 40 40 20M36 30Q38 48 52 54Q50 38 36 30M48 14Q66 14 74 28Q56 28 48 14"/><path d="M255 2Q248 12 255 26ZM238 14Q244 24 255 26Q250 14 238 14"/><path d="M2 168Q12 160 24 168Z"/></g>`;
+  svg(`<defs><g id="qf">${quarter}</g></defs><use href="#qf"/><use href="#qf" transform="matrix(-1 0 0 1 510 0)"/><use href="#qf" transform="matrix(1 0 0 -1 0 336)"/><use href="#qf" transform="matrix(-1 0 0 -1 510 336)"/>`, 510, 336);
+}
+three(418, 88, 54, 54, () => K.maroonFlower(27, 27, 17), SOFT);
+layer('frame_flower', [1], 410, 80, 70, 70);
+
+// =========================================================================
+// Invitation plaque, 589 x 740
+// =========================================================================
+begin('plaque', 589, 740);
+{
+  // Half outline, mirrored across x = 290.
+  const half = (k) => {
+    const y = (v) => 372 + (v - 372) * (1 - k / 352), x = (v) => 290 + (v - 290) * (1 - k / 240);
+    return (f) => `C${f(x(265))} ${y(20)} ${f(x(255))} ${y(42)} ${f(x(215))} ${y(38)}S${f(x(140))} ${y(82)} ${f(x(86))} ${y(66)}C${f(x(104))} ${y(125)} ${f(x(56))} ${y(130)} ${f(x(55))} ${y(172)}S${f(x(84))} ${y(225)} ${f(x(66))} ${y(262)}C${f(x(38))} ${y(330)} ${f(x(38))} ${y(414)} ${f(x(66))} ${y(482)}`
+  };
+  // Drawn as four mirrored quarters for a truly symmetric plaque.
+  const outline = (k) => {
+    const X = (v) => 290 + (v - 290) * (1 - k / 238), Y = (v) => 372 + (v - 372) * (1 - k / 352);
+    const pts = [[290, 26], [256, 18], [226, 30], [192, 48], [152, 58], [118, 68], [86, 66]], side = [[86, 66], [96, 92], [84, 118], [62, 142], [55, 170], [66, 202], [74, 232], [62, 272], [50, 320], [46, 372]];
+    const flipX = (p) => p.map(([x, y]) => [580 - x, y]).reverse(), flipY = (p) => p.map(([x, y]) => [x, 744 - y]).reverse();
+    const top = [...pts.slice(0).reverse(), ...flipX(pts).reverse().slice(1)];
+    const left = [...side, ...flipY(side).slice(1)];
+    const run = (p) => spline(p.map(([x, y]) => [X(x), Y(y)]), false).replace(/^M[^C]*/, '');
+    const start = [X(86), Y(66)];
+    const right = flipX(left).reverse();
+    return `M${start}${run(top)}${run(right)}${run(top.map(([x, y]) => [x, 744 - y]).reverse())}${run([...left].reverse())}Z`;
+  };
+  svg(`<defs>${paper}${velvetGradient('v4')}</defs><path d="${outline(0)}" fill="url(#v4)" filter="url(#paper)" stroke="#390812" stroke-width="1"/>
+    <path d="${outline(15)}" fill="none" stroke="#f0dfd0" stroke-width="4"/>`, 589, 740, SHADOW);
+}
+three(370, 0, 160, 150, () => [K.creamFlower(70, 46, 40), K.creamFlower(114, 78, 36), K.maroonFlower(66, 96, 38)]);
+layer('plaque_flowers', [1], 360, 0, 180, 160);
+
+// =========================================================================
+// Curtain, 589 x 450
+// =========================================================================
+begin('curtain', 589, 450);
+three(60, 22, 470, 425, () => {
+  const m = K.fabric('#54061a', { sheenHex: '#6d1026', set: { roughness: 0.5 } });
+  return [K.curtain(m),
+    [55, 415].map((x, i) => { const k = i ? 1 : -1; return [
+      K.ribbon([[x, 10, 22], [x + k * 26, 50, 24], [x + k * 34, 100, 20], [x + k * 46, 146, 20]], 9, m, [.95, .3])]; })];
+});
+three(75, 0, 80, 60, () => K.bow(40, 30, 32, K.fabric('#54061a', { sheenHex: '#6d1026' }), { tails: false }), SOFT);
+three(435, 0, 80, 60, () => K.bow(40, 30, 32, K.fabric('#54061a', { sheenHex: '#6d1026' }), { tails: false }), SOFT);
+
+// =========================================================================
+// Location, ribbon and RSVP, 589 x 1330 (top = screenshot 5, y 210)
+// =========================================================================
+begin('letter', 589, 1330);
+svg(sprig(338, 160, 130, -82) + sprig(350, 150, 95, -48), 589, 1330);
+three(80, 250, 140, 140, () => [K.creamFlower(48, 90, 40)], SOFT);
+// Closed envelope, tilted.
+svg(`<defs>${paper}${velvetGradient('v5')}</defs><g transform="translate(50 86) rotate(-12)"><rect width="288" height="208" rx="3" fill="url(#v5)" filter="url(#paper)"/>
+  <path d="M0 208L112 92M288 208L176 92" stroke="#2c050d" stroke-width="1.5" opacity=".6"/><path d="M0 1L134 124Q144 132 154 124L288 1Z" fill="#561020" filter="url(#paper)" stroke="#2c050d" stroke-width="1"/></g>`, 589, 1330, envelopeShadow);
+three(340, 90, 120, 120, () => [K.maroonFlower(58, 50, 38), K.maroonFlower(86, 78, 26)]);
+// Ribbon runs behind the bow and into the heart.
+const satinRed = () => K.satin('#5c0c1a', 0.36, 0.1);
+three(200, 440, 260, 500, () => K.ribbon([[78, 40, 0], [76, 80, 0], [50, 118, 8], [66, 142, 14], [110, 136, 0], [142, 112, -12], [136, 150, -8], [108, 196, 0], [110, 250, 0], [126, 300, 0], [104, 340, 6], [100, 368, 14], [140, 382, 4], [186, 392, -8], [200, 424, 0], [206, 474, 0]], 25, satinRed()));
+// Round doily.
+{
+  const cx = 342, cy = 351, R = 188, n = 18;
+  const outline = spline(ring(n * 8, (a) => { const r = R + 11 * abs(cos((a * n) / 2)) ; return [cx + cos(a) * r, cy + sin(a) * r]; }));
+  let holes = '', extra = '';
+  for (let i = 0; i < n * 5; i++) { const a = (i / (n * 5)) * 2 * PI, r = R + 5 + 7 * abs(cos((a * n) / 2)) - 5; holes += hole(cx + cos(a) * r, cy + sin(a) * r, 2); }
+  for (let i = 0; i < 96; i++) { const a = (i / 96) * 2 * PI; holes += hole(cx + cos(a) * 138, cy + sin(a) * 138, 2); }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * 2 * PI + .1, d = (a * 180) / PI, x = cx + cos(a) * 167, y = cy + sin(a) * 167;
+    if (i % 2) for (let p = 0; p < 6; p++) holes += `<ellipse transform="translate(${x} ${y}) rotate(${d + p * 60}) translate(11 0)" rx="7" ry="4" fill="#000"/>`;
+    else for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) holes += `<rect transform="translate(${x} ${y}) rotate(${d + 45}) translate(${p * 9} ${q * 9})" x="-3" y="-3" width="6" height="6" rx="1" fill="#000"/>`;
+    const b = a + PI / 16;
+    for (const [r, k] of [[152, 3.4], [163, 4.4], [175, 3.6]]) holes += hole(cx + cos(b) * r, cy + sin(b) * r, k);
+  }
+  extra = `<circle cx="${cx}" cy="${cy}" r="131" fill="#fbf7f1" stroke="#e6ded3"/>`;
+  svg(lace(outline, holes, extra), 589, 1330);
+}
+put(K.seal(), 191, 172, SHADOW + ';width:64px;height:64px');
+three(200, 500, 230, 330, () => K.bow(108, 176, 74, K.fabric('#4f0617', { sheenHex: '#6d1026' }), { tail: 1 }));
+// RSVP envelope: back, heart, flowers, pocket. Screenshot 6 is y + 540 - 0.
+{
+  const T = 540; // screenshot-6 y to local y
+  svg(`<defs>${velvetGradient('v6')}</defs><path d="M128 ${T + 540}L150 ${T + 505}H436L458 ${T + 540}V${T + 766}H128Z" fill="#3a0812"/>`, 589, 1330);
+  svg(sprig(150, T + 560, 60, -80), 589, 1330);
+  const heart = (s) => ring(120, (a) => { const x = 16 * sin(a) ** 3, y = -(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)); return [x * s, y * s]; });
+  const at = (p) => p.map(([x, y]) => [291 + x, T + 468 + y]);
+  const base = heart(9.9), scallop = [];
+  base.forEach(([x, y], i) => { const l = Math.hypot(x, y) || 1, k = 1 + (7 * abs(sin(i * PI / 5))) / l; scallop.push([x * k, y * k]); });
+  let holes = '';
+  // Net between the scalloped edge and the heart.
+  const inside = new Path2D(spline(at(heart(9.4)))), core = new Path2D(spline(at(heart(7.5))));
+  const probe = document.createElement('canvas').getContext('2d');
+  for (let x = 110; x < 480; x += 9.5) for (let y = T + 300; y < T + 660; y += 9.5)
+    if (probe.isPointInPath(inside, x, y) && !probe.isPointInPath(core, x, y)) holes += `<rect x="${x - 3.4}" y="${y - 3.4}" width="6.8" height="6.8" rx="1.4" fill="#000"/>`;
+  at(heart(10)).forEach(([x, y], i) => { if (i % 2) holes += hole(x, y, 1.8); });
+  svg(`<g transform="rotate(-7 291 ${T + 468})">${lace(spline(at(scallop)), holes, `<path d="${spline(at(heart(7.6)))}" fill="#f8f5f0" stroke="#e3dbd0"/><path d="${spline(at(heart(7.2)))}" fill="none" stroke="#d6ccc0" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>`)}</g>`, 589, 1330);
+  three(170, T + 520, 250, 140, () => [K.creamFlower(48, 52, 40), K.creamFlower(198, 50, 40), K.maroonFlower(104, 66, 36), K.maroonFlower(156, 68, 36)], SOFT);
+  svg(`<defs>${paper}${velvetGradient('v7')}</defs><path d="M128 ${T + 516}L250 ${T + 626}Q292 ${T + 650} 336 ${T + 626}L458 ${T + 516}V${T + 766}H128Z" fill="url(#v7)" filter="url(#paper)"/>
+    <path d="M128 ${T + 766}L262 ${T + 634}M458 ${T + 766}L324 ${T + 634}" stroke="#2c050d" stroke-width="1.6" opacity=".55"/>`, 589, 1330, envelopeShadow);
+  three(120, T + 540, 350, 230, () => [[43, 28], [22, 114], [109, 190], [254, 114], [304, 40], [325, 172], [208, 220]].map(([x, y]) => K.pearl(x, y, 3.6)), SOFT);
+  put(K.seal(), 257, T + 594, SHADOW + ';width:74px;height:74px');
+  three(60, T + 400, 90, 170, () => Array.from({ length: 34 }, () => K.pearl(K.rand(12, 62), K.rand(6, 150), K.rand(1.3, 4.6))), SOFT);
+  svg(butterfly(106, T + 390, .56, 14) + butterfly(472, T + 492, .74, -14), 589, 1330, SOFT);
+}
+layer('letter_butterflies', [piece.children.length - 1], 60, 890, 460, 190);
+layer('letter_sprigs', [0], 320, 0, 160, 180);
+
+// Loose petals that drift past the card.
+for (const [id, inner, outer] of [['petal_maroon', '#3a0510', '#7a1426'], ['petal_cream', '#e2c58c', '#ffeed6']]) {
+  begin(id, 60, 60);
+  three(0, 0, 60, 60, () => K.petal({ x: 10, y: 34, z: 0, angle: -.12, len: 40, w: 17, lift: .25, inner, outer, vein: inner, cup: .35, ruffle: 2.4, round: 6, rough: .55 }), SOFT);
+}
+
+// =========================================================================
+// Opening envelope, in layers so that it can open. The envelope is 392 x 286,
+// placed at (10, 10) in each piece to leave room for its shadow.
+// =========================================================================
+begin('opening_back', 412, 306);
+svg(`<rect x="10" y="10" width="392" height="286" rx="4" fill="#2f060e"/>`, 412, 306, envelopeShadow);
+begin('opening_pocket', 412, 306);
+svg(`<defs>${paper}${velvetGradient('o1')}</defs><path d="M10 14Q10 10 14 13L190 176Q206 190 222 176L398 13Q402 10 402 14V292Q402 296 398 296H14Q10 296 10 292Z" fill="url(#o1)" filter="url(#paper)"/>
+  <path d="M12 294L176 164M400 294L236 164" stroke="#2c050d" stroke-width="1.6" opacity=".55"/>`, 412, 306);
+begin('opening_flap', 412, 226);
+svg(`<defs>${paper}<linearGradient id="o2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f0d1a"/><stop offset="1" stop-color="#641425"/></linearGradient></defs>
+  <path d="M14 10H398Q404 10 399 16L224 200Q206 218 188 200L13 16Q8 10 14 10Z" fill="url(#o2)" filter="url(#paper)" stroke="#2c050d" stroke-width=".8"/>`, 412, 226, 'filter:drop-shadow(0 4px 5px rgba(20,0,5,.55))');
+// Inside of the flap. It is seen upside down, once the flap is open.
+begin('opening_lining', 412, 226);
+svg(`<defs>${paper}<clipPath id="ol"><path d="M36 12H376L218 180Q206 192 194 180Z"/></clipPath></defs>
+  <path d="M14 10H398Q404 10 399 16L224 200Q206 218 188 200L13 16Q8 10 14 10Z" fill="#4a0c18" filter="url(#paper)"/>
+  <g clip-path="url(#ol)"><rect width="412" height="226" fill="#eee6d8"/>${peony(206, 70, 1.2, 10)}${peony(100, 34, .7)}${peony(312, 34, .7, 40)}${peony(206, 150, .6)}
+    ${toileLeaf(236, 50, .9, -12)}${toileLeaf(176, 50, .9, 192)}${toileLeaf(232, 96, .9, 40)}${toileLeaf(180, 96, .9, 140)}${toileBerry(140, 70, .9, 60)}${toileBerry(272, 70, .9, 120)}</g>`, 412, 226);
+begin('opening_flowers', 589, 330);
+svg(sprig(104, 175, 135, -100) + sprig(112, 180, 120, -68) + sprig(66, 190, 85, -128) + sprig(486, 140, 130, -86) + sprig(478, 150, 100, -112) + sprig(500, 150, 90, -56), 589, 330, SOFT);
+three(20, 90, 190, 180, () => [K.creamFlower(78, 66, 42), K.creamFlower(52, 108, 34), K.creamFlower(112, 100, 34)], SOFT);
+three(20, 120, 210, 210, () => K.lily(102, 108, 72, 0.35));
+three(420, 110, 160, 180, () => [K.creamFlower(72, 74, 42), K.creamFlower(92, 116, 36)], SOFT);
+three(420, 70, 130, 130, () => K.maroonFlower(62, 62, 38));
+three(360, 140, 180, 180, () => [K.maroonFlower(82, 90, 56), K.pearl(128, 140, 3), K.pearl(138, 132, 2.4)]);
+
+// =========================================================================
+// Engraved programme icons, 80 x 80
+// =========================================================================
+const icon = (id, inner) => { begin(id, 80, 80); svg(`<g fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`, 80, 80); };
+const bloom = (x, y, r) => `<g fill="#ecd9d3">${[0, 72, 144, 216, 288].map((a) => `<circle transform="rotate(${a} ${x} ${y})" cx="${x}" cy="${y - r * .6}" r="${r * .55}"/>`).join('')}<circle cx="${x}" cy="${y}" r="${r * .3}" fill="${INK}"/></g>`;
+icon('icon_arch', `<path d="M12 76V28Q40 -6 68 28V76M20 76V32Q40 8 60 32V76M9 76H23M57 76H71"/>
+  <path d="M13 26Q24 40 40 22Q56 40 67 26M14 30Q26 46 40 27Q54 46 66 30M15 34Q8 54 13 72M18 36Q15 54 18 72M65 34Q72 54 67 72M62 36Q65 54 62 72"/>
+  ${bloom(40, 13, 7)}${bloom(28, 17, 5)}${bloom(52, 17, 5)}${bloom(14, 32, 6)}${bloom(66, 32, 6)}`);
+icon('icon_car', `<path d="M20 34Q22 14 40 14T60 34Q68 38 68 50V62H12V50Q12 38 20 34ZM25 34Q27 20 40 20T55 34ZM12 48H68M16 62V70H26V62M54 62V70H64V62"/><rect x="29" y="50" width="22" height="8" rx="1"/><circle cx="19" cy="43" r="3.4"/><circle cx="61" cy="43" r="3.4"/>
+  <path d="M30 12Q14 24 16 40M50 12Q66 24 64 40M40 66V74M32 66L27 77M48 66L53 77"/>${bloom(40, 13, 7)}${bloom(29, 15, 5)}${bloom(51, 15, 5)}${bloom(40, 40, 5)}<path d="M36 53H44" />`);
+icon('icon_map', `<path d="M40 54C26 38 24 32 24 25A16 16 0 0 1 56 25C56 32 54 38 40 54Z"/><path d="M40 33C32 27 32 19 36.500 19Q39 19 40 22Q41 19 43.500 19C48 19 48 27 40 33Z"/><path d="M27 46L14 51L8 72L28 66L52 72L72 66L66 48L53 45M28 66L30 52M52 72L51 52"/>`);
+
+window.done = [...document.querySelectorAll('.piece')].map((e) => e.id);
+</script>

@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+
+import '../../data/event_details.dart';
+import '../../services/links.dart';
+import '../../theme/app_theme.dart';
+import '../artboard.dart';
+import '../motion.dart';
+
+/// The invitation itself, on a maroon plaque.
+class InvitationSection extends StatelessWidget {
+  const InvitationSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final body = AppText.serif(19.5, color: AppColors.ivory);
+    final name = AppText.script(64, color: AppColors.ivory);
+    final parents = AppText.slab(19, color: AppColors.ivory);
+    final relation = parents.copyWith(fontStyle: FontStyle.italic);
+
+    return Artboard(
+      height: 760,
+      children: [
+        const Art('plaque'),
+        const Art(
+          'plaque_flowers',
+          left: 360,
+          width: 180,
+          depth: 0.12,
+          limit: 28,
+        ),
+        // The basmala as one calligraphic glyph.
+        Label(
+          '\uFDFD',
+          290,
+          158,
+          AppText.arabic(46).copyWith(color: AppColors.ivory, height: 1.2),
+          width: 260,
+        ),
+        Label('Assalamualaikum wbt', 290, 213, body),
+        Label(
+          'Dengan penuh rasa syukur, kami menjemput',
+          290,
+          247,
+          body,
+          width: 378,
+        ),
+        Label(
+          'Dato/Datin/Tuan/Puan/Cik',
+          290,
+          274,
+          AppText.italic(22, color: AppColors.ivory),
+        ),
+        Label('ke majlis perkahwinan puteri kami', 290, 301, body),
+        Label(EventDetails.bride, 290, 358, name, width: 400),
+        Label('Puteri kepada', 290, 405, relation),
+        Label(EventDetails.brideParents, 290, 432, parents, width: 386),
+        Label(
+          'dengan pilihan hatinya',
+          290,
+          484,
+          AppText.italic(25, color: AppColors.ivory),
+        ),
+        Label(EventDetails.groom, 290, 545, name, width: 335),
+        Label('Putera kepada', 290, 592, relation),
+        Label(EventDetails.groomFather, 290, 619, parents),
+      ],
+    );
+  }
+}
+
+/// Programme of the day, framed by curtains.
+class AturCaraSection extends StatelessWidget {
+  const AturCaraSection({super.key});
+
+  @override
+  Widget build(BuildContext context) => Artboard(
+    height: 520,
+    children: [
+      const Art('curtain'),
+      Label('Aturcara Majlis', 294, 240, AppText.script(43), width: 204),
+      for (final (index, entry) in EventDetails.programme.indexed) ...[
+        Art(entry.icon, left: 176, top: 282 + index * 104, width: 74),
+        Label(
+          entry.time,
+          342,
+          305 + index * 104,
+          AppText.slab(24, color: AppColors.maroon),
+        ),
+        Label(
+          entry.title,
+          342,
+          335 + index * 104,
+          AppText.slab(19, color: AppColors.maroon),
+          width: 160,
+        ),
+      ],
+    ],
+  );
+}
+
+/// The venue on a doily, tied by a ribbon to the RSVP envelope below it.
+class LocationRsvpSection extends StatelessWidget {
+  const LocationRsvpSection({super.key, required this.onRsvp, this.rsvpKey});
+
+  final VoidCallback onRsvp;
+
+  /// Lets the auto-scroll tour centre on the RSVP heart.
+  final Key? rsvpKey;
+
+  static const _tilt = -0.16;
+
+  @override
+  Widget build(BuildContext context) => Artboard(
+    height: 1450,
+    children: [
+      const Art(
+        'letter_sprigs',
+        left: 320,
+        width: 160,
+        depth: -0.12,
+        limit: 45,
+      ),
+      const Art('letter'),
+      const Art(
+        'letter_butterflies',
+        left: 60,
+        top: 890,
+        width: 460,
+        depth: 0.3,
+      ),
+      const Art('icon_map', left: 320, top: 226, width: 44),
+      Label(
+        EventDetails.addressCard,
+        342,
+        326,
+        AppText.serif(20, height: 1.25),
+        width: 212,
+      ),
+      At(
+        342,
+        405,
+        width: 200,
+        child: MaroonPill(
+          'Google Maps',
+          label: 'Buka Google Maps',
+          onTap: () => openLink(EventDetails.googleMapsUrl),
+          width: 160,
+          height: 42,
+          fontSize: 25,
+        ),
+      ),
+      At(
+        342,
+        449,
+        width: 120,
+        child: MaroonPill(
+          'Waze',
+          label: 'Buka Waze',
+          onTap: () => openLink(EventDetails.wazeUrl),
+          width: 92,
+          height: 32,
+        ),
+      ),
+      At(
+        291,
+        1010,
+        width: 230,
+        child: Tappable(
+          key: rsvpKey,
+          onTap: onRsvp,
+          label: 'Buka borang RSVP',
+          hoverScale: 1.05,
+          radius: 60,
+          child: SizedBox(
+            width: 220,
+            height: 170,
+            child: Transform.rotate(
+              angle: _tilt,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: 'R',
+                      style: AppText.script(
+                        84,
+                        height: 1,
+                      ).copyWith(letterSpacing: 22),
+                      children: [
+                        TextSpan(
+                          text: 'SVP',
+                          style: AppText.serif(54, height: 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text('DI SINI', style: AppText.serif(25, height: 1)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Label(
+        EventDetails.rsvpDeadline == null
+            ? 'Sila sahkan kehadiran anda'
+            : 'Sila sahkan kehadiran anda\nsebelum ${EventDetails.rsvpDeadline}',
+        294,
+        1372,
+        AppText.serif(26, height: 1.3),
+      ),
+    ],
+  );
+}
+
+/// Suggested outfit colours. Hidden while [EventDetails.dressCode] is empty.
+class DressCodeSection extends StatelessWidget {
+  const DressCodeSection({super.key, this.colours = EventDetails.dressCode});
+
+  final List<DressColour> colours;
+
+  @override
+  Widget build(BuildContext context) => Artboard(
+    height: 170 + ((colours.length + 2) ~/ 3) * 150,
+    children: [
+      Label('Dress', 252, 45, AppText.script(100)),
+      Label('Code', 362, 90, AppText.serif(60, height: 1)),
+      for (final (index, colour) in colours.indexed) ...[
+        At(
+          120 + 164.0 * (index % 3),
+          200 + 150.0 * (index ~/ 3),
+          width: 92,
+          child: Container(
+            width: 92,
+            height: 92,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(colour.color, Colors.white, 0.45)!,
+                  colour.color,
+                  Color.lerp(colour.color, Colors.white, 0.3)!,
+                  Color.lerp(colour.color, Colors.black, 0.25)!,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Label(
+          colour.name,
+          120 + 164.0 * (index % 3),
+          264 + 150.0 * (index ~/ 3),
+          AppText.slab(19, color: AppColors.maroon),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Family representatives, then a button back to the top.
+class ContactSection extends StatelessWidget {
+  const ContactSection({super.key, required this.onBackToTop});
+
+  final VoidCallback onBackToTop;
+
+  @override
+  Widget build(BuildContext context) => Artboard(
+    height: 620,
+    children: [
+      Label('Hubungi', 294, 60, AppText.script(100)),
+      for (final (index, contact) in EventDetails.contacts.indexed)
+        ..._contact(contact, index == 0 ? 160 : 428, 200),
+      At(
+        294,
+        425,
+        width: 80,
+        child: Tappable(
+          onTap: onBackToTop,
+          label: 'Kembali ke atas',
+          hoverScale: 1.06,
+          radius: 999,
+          child: Container(
+            width: 65,
+            height: 65,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.maroon,
+            ),
+            child: const Icon(
+              Icons.undo_rounded,
+              size: 36,
+              color: AppColors.ivory,
+            ),
+          ),
+        ),
+      ),
+      Label('Kembali', 294, 478, AppText.serif(23)),
+      Label(EventDetails.hashtag, 294, 540, AppText.serif(24)),
+      Label('Direka oleh FareeZanis', 294, 580, AppText.serif(20)),
+    ],
+  );
+
+  List<Widget> _contact(Contact contact, double x, double y) => [
+    Label(contact.name, x, y, AppText.serif(23), width: 250),
+    Label('(${contact.role})', x, y + 30, AppText.serif(17), width: 250),
+    At(
+      x,
+      y + 68,
+      width: 140,
+      child: MaroonPill(
+        'Call',
+        label: 'Telefon ${contact.name}',
+        onTap: () => callPhone(contact.phone),
+      ),
+    ),
+    At(
+      x,
+      y + 112,
+      width: 140,
+      child: MaroonPill(
+        'Whatsapp',
+        label: 'WhatsApp ${contact.name}',
+        onTap: () => openWhatsApp(contact.phone),
+      ),
+    ),
+  ];
+}

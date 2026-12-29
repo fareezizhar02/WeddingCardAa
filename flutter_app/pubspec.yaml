@@ -1,0 +1,65 @@
+name: wedding_invitation
+description: "Kad jemputan perkahwinan digital Ayie & Iza."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+  flutter_svg: ^2.2.3
+  http: ^1.7.0
+  just_audio: ^0.10.6
+  lucide_icons_flutter: ^4.0.5
+  share_plus: ^12.0.2
+  url_launcher: ^6.3.2
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/art/
+    - assets/images/
+    - assets/music/
+
+  fonts:
+    - family: Allura
+      fonts:
+        - asset: assets/fonts/Allura-Regular.ttf
+    - family: ViaodaLibre
+      fonts:
+        - asset: assets/fonts/ViaodaLibre-Regular.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
+        - asset: assets/fonts/PlayfairDisplay-Italic.ttf
+          style: italic
+    - family: Eczar
+      fonts:
+        - asset: assets/fonts/Eczar.ttf
+    - family: Tinos
+      fonts:
+        - asset: assets/fonts/Tinos-Regular.ttf
+    - family: OpenSans
+      fonts:
+        - asset: assets/fonts/OpenSans.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+    # Flutter web downloads Roboto from Google before the first frame unless a
+    # family with this name is bundled. The app never uses it, so alias it.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Tinos-Regular.ttf

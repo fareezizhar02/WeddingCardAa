@@ -1,0 +1,7 @@
+{
+  "name": "card-art",
+  "private": true,
+  "description": "Renders the card's original artwork to ../../assets/art",
+  "scripts": { "build": "node render.js" },
+  "dependencies": { "puppeteer-core": "^24.0.0", "three": "^0.170.0" }
+}
