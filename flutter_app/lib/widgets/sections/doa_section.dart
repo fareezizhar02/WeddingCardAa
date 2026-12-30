@@ -7,7 +7,10 @@ import '../scroll_card.dart';
 
 /// Prayer for the couple, in its own scrollable card.
 class DoaSection extends StatelessWidget {
-  const DoaSection({super.key});
+  const DoaSection({super.key, this.onLeave});
+
+  /// See [ScrollCard.onLeave].
+  final ValueChanged<int>? onLeave;
 
   @override
   Widget build(BuildContext context) {
@@ -16,10 +19,23 @@ class DoaSection extends StatelessWidget {
     Widget body(String text) => Text(
       text,
       textAlign: TextAlign.center,
-      style: AppText.sans(context.responsive(15, 16), height: 1.625, color: AppColors.ink),
+      style: AppText.sans(
+        context.responsive(15, 16),
+        height: 1.625,
+        color: AppColors.ink,
+      ),
     );
-    Widget arabic(String text, [double? size]) => Text(text, textDirection: TextDirection.rtl, textAlign: TextAlign.center, style: AppText.arabic(size ?? context.responsive(18, 20)));
-    Widget name(String text) => Text(text, textAlign: TextAlign.center, style: AppText.serif(context.responsive(18, 20)));
+    Widget arabic(String text, [double? size]) => Text(
+      text,
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+      style: AppText.arabic(size ?? context.responsive(18, 20)),
+    );
+    Widget name(String text) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: AppText.serif(context.responsive(18, 20)),
+    );
     Widget source(String text) => Text(
       text,
       textAlign: TextAlign.center,
@@ -28,12 +44,19 @@ class DoaSection extends StatelessWidget {
 
     return ScrollCard(
       title: 'Doa',
-      maxHeight: context.screenHeight * 0.52,
+      // Leaves room for the floating buttons on small phones.
+      maxHeight:
+          context.screenHeight *
+          (context.isTiny && !context.isSideways ? 0.44 : 0.52),
       cue: 'Swipe untuk baca doa',
+      onLeave: onLeave,
       child: Column(
         spacing: 20,
         children: [
-          arabic('بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ', context.responsive(20, 22)),
+          arabic(
+            'بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ',
+            context.responsive(20, 22),
+          ),
           body('Dengan nama Allah Yang Maha Pemurah lagi Maha Penyayang'),
           const SoftDivider(),
           body(
@@ -57,7 +80,9 @@ class DoaSection extends StatelessWidget {
             'Sebagaimana doa Rasulullah ﷺ kepada pasangan yang baru '
             'mendirikan rumah tangga:',
           ),
-          arabic('بَارَكَ اللَّهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فِي الْخَيْرِ'),
+          arabic(
+            'بَارَكَ اللَّهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فِي الْخَيْرِ',
+          ),
           body(
             '“Semoga Allah memberkati kamu, melimpahkan keberkatan ke atas '
             'perkahwinan kamu, dan menghimpunkan kamu berdua dalam kebaikan.”',

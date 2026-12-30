@@ -98,20 +98,63 @@ class AturCaraSection extends StatelessWidget {
   );
 }
 
-/// The venue on a doily, tied by a ribbon to the RSVP envelope below it.
-class LocationRsvpSection extends StatelessWidget {
-  const LocationRsvpSection({super.key, required this.onRsvp, this.rsvpKey});
+/// Part of the tall "letter" artwork, which ties the venue to the RSVP envelope.
+class _Letter extends StatelessWidget {
+  const _Letter({required this.from, required this.to, required this.cuts});
 
-  final VoidCallback onRsvp;
+  final double from;
+  final double to;
 
-  /// Lets the auto-scroll tour centre on the RSVP heart.
-  final Key? rsvpKey;
+  /// Shapes removed from the artwork, to finish the ribbon where it is cut.
+  final List<List<Offset>> cuts;
 
-  static const _tilt = -0.16;
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 0,
+    top: 0,
+    width: Artboard.width,
+    height: to - from,
+    child: ClipPath(
+      clipper: _LetterClipper(from, cuts),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [Art('letter', top: -from)],
+      ),
+    ),
+  );
+}
+
+class _LetterClipper extends CustomClipper<Path> {
+  const _LetterClipper(this.from, this.cuts);
+
+  final double from;
+  final List<List<Offset>> cuts;
+
+  @override
+  Path getClip(Size size) {
+    final removed = Path();
+    for (final cut in cuts) {
+      removed.addPolygon(cut, true);
+    }
+    return Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Offset.zero & size),
+      removed.shift(Offset(0, -from)),
+    );
+  }
+
+  @override
+  bool shouldReclip(_LetterClipper oldClipper) =>
+      from != oldClipper.from || cuts != oldClipper.cuts;
+}
+
+/// The venue on a doily, tied with a bow.
+class LocationSection extends StatelessWidget {
+  const LocationSection({super.key});
 
   @override
   Widget build(BuildContext context) => Artboard(
-    height: 1450,
+    height: 800,
     children: [
       const Art(
         'letter_sprigs',
@@ -120,13 +163,13 @@ class LocationRsvpSection extends StatelessWidget {
         depth: -0.12,
         limit: 45,
       ),
-      const Art('letter'),
-      const Art(
-        'letter_butterflies',
-        left: 60,
-        top: 890,
-        width: 460,
-        depth: 0.3,
+      const _Letter(
+        from: 0,
+        to: 796,
+        // A notch, like the ends of the bow.
+        cuts: [
+          [Offset(288, 797), Offset(301, 785), Offset(312, 797)],
+        ],
       ),
       const Art('icon_map', left: 320, top: 226, width: 44),
       Label(
@@ -161,12 +204,68 @@ class LocationRsvpSection extends StatelessWidget {
           height: 32,
         ),
       ),
+    ],
+  );
+}
+
+/// The heart in the envelope that opens the RSVP form.
+class RsvpSection extends StatelessWidget {
+  const RsvpSection({super.key, required this.onRsvp});
+
+  final VoidCallback onRsvp;
+
+  static const _tilt = -0.16;
+
+  /// Where this part of the artwork starts.
+  static const _top = 868.0;
+
+  @override
+  Widget build(BuildContext context) => Artboard(
+    height: 1420 - _top,
+    children: [
+      const _Letter(
+        from: _top,
+        to: 1330,
+        // The end of the ribbon, above the heart and through its lace.
+        cuts: [
+          [
+            Offset(393, 867),
+            Offset(412, 867),
+            Offset(408, 886),
+            Offset(399, 883),
+          ],
+          [
+            Offset(404, 889),
+            Offset(407, 889),
+            Offset(407, 895),
+            Offset(404, 895),
+          ],
+          [
+            Offset(400, 897),
+            Offset(405, 897),
+            Offset(405, 905),
+            Offset(400, 905),
+          ],
+          [
+            Offset(402, 906),
+            Offset(406, 906),
+            Offset(406, 914),
+            Offset(402, 914),
+          ],
+        ],
+      ),
+      const Art(
+        'letter_butterflies',
+        left: 60,
+        top: 890 - _top,
+        width: 460,
+        depth: 0.3,
+      ),
       At(
         291,
-        1010,
+        1010 - _top,
         width: 230,
         child: Tappable(
-          key: rsvpKey,
           onTap: onRsvp,
           label: 'Buka borang RSVP',
           hoverScale: 1.05,
@@ -206,7 +305,7 @@ class LocationRsvpSection extends StatelessWidget {
             ? 'Sila sahkan kehadiran anda'
             : 'Sila sahkan kehadiran anda\nsebelum ${EventDetails.rsvpDeadline}',
         294,
-        1372,
+        1372 - _top,
         AppText.serif(26, height: 1.3),
       ),
     ],

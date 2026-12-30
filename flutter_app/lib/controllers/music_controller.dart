@@ -6,7 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import '../data/event_details.dart';
 import '../services/links.dart';
 
-/// Background music, controlled by the vinyls on the cover and music page.
+/// Background music, controlled by the floating button and the music page.
 class MusicController extends ChangeNotifier {
   MusicController() {
     _subs = [

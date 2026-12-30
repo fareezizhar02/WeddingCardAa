@@ -169,8 +169,14 @@ ThemeData buildAppTheme() => ThemeData(
 extension Breakpoints on BuildContext {
   double get screenWidth => MediaQuery.sizeOf(this).width;
   double get screenHeight => MediaQuery.sizeOf(this).height;
-  bool get isSm => screenWidth >= 640;
-  bool get isMd => screenWidth >= 768;
+
+  /// A phone turned on its side: too low to show a whole section at once.
+  bool get isSideways => screenHeight < 480 && screenWidth > screenHeight;
+
+  /// Small phones, where every bit of space counts.
+  bool get isTiny => screenWidth < 340 || screenHeight < 600;
+  bool get isSm => screenWidth >= 640 && !isSideways;
+  bool get isMd => screenWidth >= 768 && !isSideways;
 
   /// Picks [sm] on wide screens, [base] on phones.
   T responsive<T>(T base, T sm) => isSm ? sm : base;

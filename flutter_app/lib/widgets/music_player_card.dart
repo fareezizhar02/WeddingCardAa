@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../controllers/music_controller.dart';
@@ -8,18 +10,22 @@ import 'common.dart';
 import 'motion.dart';
 
 /// "Lagu Kami": a vinyl player that controls the background music.
+///
+/// It adapts to [height], so that the play button is always in view.
 class MusicPlayerCard extends StatelessWidget {
-  const MusicPlayerCard({super.key, required this.music});
+  const MusicPlayerCard({super.key, required this.music, required this.height});
 
   final MusicController music;
 
+  /// Space available for the card.
+  final double height;
+
   @override
   Widget build(BuildContext context) {
-    final caption = AppText.sans(11, tracking: 0.1, color: AppColors.ink);
-
+    final roomy = height >= 720;
     return Container(
-      constraints: const BoxConstraints(maxWidth: 672),
-      padding: EdgeInsets.all(context.isMd ? 48 : context.responsive(28, 40)),
+      constraints: BoxConstraints(maxWidth: context.isSideways ? 520 : 672),
+      padding: EdgeInsets.all(roomy ? context.responsive(28, 40) : 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.maroon, width: 1.5),
@@ -34,77 +40,156 @@ class MusicPlayerCard extends StatelessWidget {
       ),
       child: ListenableBuilder(
         listenable: music,
-        builder: (context, _) => Column(
-          children: [
-            Text('LAGU', style: caption),
-            const SizedBox(height: 8),
-            Text(
-              'Lagu Kami',
-              style: AppText.script(context.responsive(42, 52)),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Sebuah melodi yang dekat di hati',
-              textAlign: TextAlign.center,
-              style: AppText.sans(
-                context.responsive(11, 12),
-                tracking: 0.025,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const SoftDivider(maxWidth: 280),
-            SizedBox(height: context.responsive(16, 28)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: _Vinyl(
-                isPlaying: music.isPlaying,
-                size: context.isMd ? 384 : context.responsive(264, 320),
-              ),
-            ),
-            SizedBox(height: context.responsive(16, 28)),
-            Text(
-              EventDetails.musicAsset == null
-                  ? 'LAGU PILIHAN'
-                  : 'SEDANG DIMAINKAN',
-              style: caption,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              EventDetails.songTitle,
-              textAlign: TextAlign.center,
-              style: AppText.serif(context.responsive(16, 18)),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              EventDetails.songArtist,
-              textAlign: TextAlign.center,
-              style: AppText.sans(11, tracking: 0.025, color: AppColors.ink),
-            ),
-            SizedBox(height: context.responsive(16, 28)),
-            if (EventDetails.musicAsset != null) ...[
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448),
-                child: _Progress(music),
-              ),
-              SizedBox(height: context.responsive(16, 28)),
-            ],
-            _playButton(context),
-            if (EventDetails.musicAsset == null) ...[
-              const SizedBox(height: 8),
-              Text('Dengar di YouTube', style: AppText.serif(15)),
-            ],
-            SizedBox(height: context.responsive(16, 28)),
-            Text(
-              'Semoga lagu ini menambah seri hari bahagia 🌿',
-              textAlign: TextAlign.center,
-              style: AppText.sans(11, tracking: 0.025, color: AppColors.ink),
-            ),
-          ],
-        ),
+        builder: (context, _) => context.isSideways
+            ? _sideways(context)
+            : height < 420
+            ? _small(context)
+            : _tall(context, roomy: roomy),
       ),
     );
   }
+
+  Widget _tall(BuildContext context, {required bool roomy}) {
+    final caption = AppText.sans(11, tracking: 0.1, color: AppColors.ink);
+    final gap = SizedBox(height: roomy ? context.responsive(16, 28) : 12);
+    final intro = height >= 520;
+    // The record takes the space that the rest leaves.
+    final rest = roomy
+        ? context.responsive(470, 580)
+        : intro
+        ? 410
+        : 340;
+    final largest = context.isMd ? 384.0 : context.responsive(264.0, 320.0);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (intro) ...[Text('LAGU', style: caption), const SizedBox(height: 8)],
+        _title(context),
+        if (intro) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Sebuah melodi yang dekat di hati',
+            textAlign: TextAlign.center,
+            style: AppText.sans(
+              context.responsive(11, 12),
+              tracking: 0.025,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const SoftDivider(maxWidth: 280),
+        ],
+        gap,
+        _vinyl((height - rest).clamp(100.0, largest)),
+        gap,
+        Text(
+          EventDetails.musicAsset == null ? 'LAGU PILIHAN' : 'SEDANG DIMAINKAN',
+          style: caption,
+        ),
+        const SizedBox(height: 6),
+        ..._song(context),
+        gap,
+        ..._progress(gap),
+        _playButton(context),
+        if (EventDetails.musicAsset == null) ...[
+          const SizedBox(height: 8),
+          Text('Dengar di YouTube', style: AppText.serif(15)),
+        ],
+        if (roomy) ...[
+          gap,
+          Text(
+            'Semoga lagu ini menambah seri hari bahagia 🌿',
+            textAlign: TextAlign.center,
+            style: AppText.sans(11, tracking: 0.025, color: AppColors.ink),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The record beside the name of the song, for very small phones.
+  Widget _small(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _title(context),
+      const SizedBox(height: 8),
+      Row(
+        spacing: 16,
+        children: [
+          _vinyl(104),
+          Expanded(child: Column(children: _song(context))),
+        ],
+      ),
+      const SizedBox(height: 10),
+      ..._progress(const SizedBox(height: 8)),
+      _playButton(context),
+    ],
+  );
+
+  /// The record beside everything else, for a phone on its side.
+  Widget _sideways(BuildContext context) => Row(
+    spacing: 24,
+    children: [
+      _vinyl((height - 44).clamp(100.0, 210.0)),
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _title(context),
+            const SizedBox(height: 4),
+            ..._song(context),
+            const SizedBox(height: 8),
+            ..._progress(const SizedBox(height: 6)),
+            _playButton(context),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _title(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      'Lagu Kami',
+      style: AppText.script(context.responsive(42, 52), height: 1.2),
+    ),
+  );
+
+  /// Drawn at full size and scaled down, so that the arm shrinks with it.
+  Widget _vinyl(double size) => SizedBox.square(
+    dimension: size,
+    child: FittedBox(
+      child: _Vinyl(isPlaying: music.isPlaying, size: math.max(size, 264)),
+    ),
+  );
+
+  List<Widget> _song(BuildContext context) => [
+    Text(
+      EventDetails.songTitle,
+      textAlign: TextAlign.center,
+      style: AppText.serif(context.responsive(16, 18)),
+    ),
+    const SizedBox(height: 4),
+    Text(
+      EventDetails.songArtist,
+      textAlign: TextAlign.center,
+      style: AppText.sans(11, tracking: 0.025, color: AppColors.ink),
+    ),
+  ];
+
+  List<Widget> _progress(Widget gap) => [
+    if (EventDetails.musicAsset != null) ...[
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 448),
+        child: _Progress(music),
+      ),
+      gap,
+    ],
+  ];
+
+  double _buttonSize(BuildContext context) =>
+      height < 420 ? 48 : context.responsive(56, 64);
 
   Widget _playButton(BuildContext context) => Tappable(
     onTap: music.togglePlay,
@@ -112,8 +197,8 @@ class MusicPlayerCard extends StatelessWidget {
     hoverScale: 1.03,
     radius: 999,
     child: Container(
-      width: context.responsive(56, 64),
-      height: context.responsive(56, 64),
+      width: _buttonSize(context),
+      height: _buttonSize(context),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.maroon,

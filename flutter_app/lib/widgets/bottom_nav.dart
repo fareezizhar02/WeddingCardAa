@@ -26,7 +26,8 @@ class BottomNav extends StatelessWidget {
   final ValueChanged<NavItem> onSelected;
 
   static double heightOf(BuildContext context) =>
-      context.responsive(64.0, 80.0) + MediaQuery.paddingOf(context).bottom;
+      (context.isSideways ? 58.0 : context.responsive(64.0, 80.0)) +
+      MediaQuery.paddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) => Container(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/auto_scroll_engine.dart';
-import '../controllers/music_controller.dart';
 import '../data/event_details.dart';
+import '../theme/app_theme.dart';
 import 'bottom_nav.dart';
 import 'motion.dart';
 import 'sections/cover_section.dart';
@@ -11,82 +11,122 @@ import 'sections/doa_section.dart';
 import 'sections/event_sections.dart';
 import 'sections/responses_section.dart';
 
-/// Every section of the card, top to bottom. Each fades in when reached.
+/// Every section of the card, top to bottom, each on a screen of its own.
 class CardContent extends StatelessWidget {
   const CardContent({
     super.key,
-    required this.music,
     required this.sectionKeys,
+    required this.doaBoxKey,
     required this.onSaveDate,
     required this.onRsvp,
+    required this.onLeaveDoa,
     required this.onBackToTop,
   });
 
-  final MusicController music;
   final Map<CardSection, GlobalKey> sectionKeys;
+  final Key doaBoxKey;
   final VoidCallback onSaveDate;
   final VoidCallback onRsvp;
+
+  /// Swiping past the end (1) or the start (-1) of the doa.
+  final ValueChanged<int>? onLeaveDoa;
   final VoidCallback onBackToTop;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      CoverSection(music: music),
-      const SizedBox(height: 28),
-      _tourStop(
+      const _Screen(child: CoverSection()),
+      _section(
         CardSection.countdown,
         const RevealOnScroll.fadeUp(child: CountdownSection()),
       ),
-      const SizedBox(height: 28),
-      RevealOnScroll.fadeUp(child: CalendarSection(onSaveDate: onSaveDate)),
-      const SizedBox(height: 28),
-      _tourStop(
+      _section(
+        CardSection.calendar,
+        RevealOnScroll.fadeUp(child: CalendarSection(onSaveDate: onSaveDate)),
+      ),
+      _section(
         CardSection.invitation,
         const RevealOnScroll.scale(child: InvitationSection()),
       ),
-      const SizedBox(height: 28),
-      _tourStop(
+      _section(
         CardSection.aturCara,
         const RevealOnScroll.fadeUp(child: AturCaraSection()),
       ),
-      _tourStop(
+      _section(
         CardSection.location,
-        RevealOnScroll.fadeUp(
-          child: LocationRsvpSection(
-            onRsvp: onRsvp,
-            rsvpKey: sectionKeys[CardSection.rsvp],
-          ),
-        ),
+        const RevealOnScroll.fadeUp(child: LocationSection()),
+      ),
+      _section(
+        CardSection.rsvp,
+        RevealOnScroll.fadeUp(child: RsvpSection(onRsvp: onRsvp)),
       ),
       if (EventDetails.dressCode.isNotEmpty)
-        const RevealOnScroll.fadeUp(child: DressCodeSection()),
-      const SizedBox(height: 28),
-      _tourStop(
-        CardSection.doa,
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
-          child: RevealOnScroll.fadeUp(child: DoaSection()),
+        _section(
+          CardSection.dressCode,
+          const RevealOnScroll.fadeUp(child: DressCodeSection()),
         ),
-      ),
-      if (EventDetails.responsesUrl != null) ...[
-        const SizedBox(height: 40),
-        _tourStop(
-          CardSection.responses,
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
-            child: ResponsesSection(),
+      _section(
+        CardSection.doa,
+        _Shrink(
+          child: RevealOnScroll.fadeUp(
+            child: DoaSection(key: doaBoxKey, onLeave: onLeaveDoa),
           ),
         ),
-      ],
-      const SizedBox(height: 40),
-      _tourStop(
+      ),
+      if (EventDetails.responsesUrl != null)
+        _section(
+          CardSection.responses,
+          const _Shrink(child: ResponsesSection()),
+        ),
+      _section(
         CardSection.contact,
         RevealOnScroll.fadeUp(child: ContactSection(onBackToTop: onBackToTop)),
       ),
-      SizedBox(height: BottomNav.heightOf(context) + 16),
     ],
   );
 
-  Widget _tourStop(CardSection section, Widget child) =>
-      KeyedSubtree(key: sectionKeys[section], child: child);
+  Widget _section(CardSection section, Widget child) =>
+      _Screen(key: sectionKeys[section], child: child);
+}
+
+/// Exactly one screen tall, with [child] centred above the bottom bar.
+/// Artboards shrink to fit the space by themselves. On a sideways phone that
+/// would be unreadable, so there the sections are taller than the screen.
+class _Screen extends StatelessWidget {
+  const _Screen({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: context.isSideways ? null : context.screenHeight,
+    constraints: BoxConstraints(
+      minHeight: context.screenHeight,
+      maxWidth: context.isSideways ? 460 : double.infinity,
+    ),
+    padding: EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top + (context.isTiny ? 6 : 12),
+      bottom: BottomNav.heightOf(context) + (context.isTiny ? 6 : 12),
+    ),
+    alignment: Alignment.center,
+    child: child,
+  );
+}
+
+/// Gives a card side margins, and scales it down if it is too tall.
+class _Shrink extends StatelessWidget {
+  const _Shrink({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: constraints.maxWidth, child: child),
+      ),
+    ),
+  );
 }

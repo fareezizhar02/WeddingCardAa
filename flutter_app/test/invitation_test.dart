@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +9,10 @@ import 'package:wedding_invitation/pages/invitation_page.dart';
 import 'package:wedding_invitation/pages/responses_page.dart';
 import 'package:wedding_invitation/services/rsvp_service.dart';
 import 'package:wedding_invitation/theme/app_theme.dart';
+import 'package:wedding_invitation/widgets/artboard.dart';
+import 'package:wedding_invitation/widgets/bottom_nav.dart';
 import 'package:wedding_invitation/widgets/motion.dart';
+import 'package:wedding_invitation/widgets/sections/doa_section.dart';
 import 'package:wedding_invitation/widgets/sections/event_sections.dart';
 
 class FakeMusic extends ChangeNotifier implements MusicController {
@@ -81,6 +85,19 @@ Future<void> runUntil(WidgetTester tester, bool Function() done) async {
   fail('Not reached within a minute');
 }
 
+/// The card's scroll controller.
+PageController pages(WidgetTester tester) =>
+    Scrollable.of(tester.element(find.text('Counting'))).widget.controller!
+        as PageController;
+
+/// Goes to the screen of the card that holds [finder].
+Future<void> show(WidgetTester tester, Finder finder) async {
+  final controller = pages(tester);
+  final y = tester.getCenter(finder).dy + controller.offset;
+  controller.jumpToPage(y ~/ controller.position.viewportDimension);
+  await run(tester, 1.2);
+}
+
 /// Finds a button by its spoken label, also while it is off screen.
 Finder button(String label) =>
     find.byWidgetPredicate((w) => w is Tappable && w.label == label);
@@ -150,50 +167,76 @@ void main() {
 
       await run(tester, 6);
       expect(running, findsOneWidget);
-      final heart = button('Buka borang RSVP');
-      await runUntil(
-        tester,
-        () => (tester.getCenter(heart).dy - size.height / 2).abs() < 10,
-      );
-      await runUntil(tester, () => resume.evaluate().isNotEmpty);
+      // Every screen is visited, one by one, and shown exactly.
+      final visited = <double>[];
+      await runUntil(tester, () {
+        final page = offset(tester) / size.height;
+        final still = !pages(tester).position.isScrollingNotifier.value;
+        if (still && (visited.isEmpty || visited.last != page)) {
+          visited.add(page);
+        }
+        return resume.evaluate().isNotEmpty;
+      });
+      if (visited.first == 0) visited.removeAt(0);
+      expect(visited, [1, 2, 3, 4, 5, 6, 7]);
       expect(resume, findsOneWidget);
+      expect(
+        tester
+            .getRect(button('Sambung auto-scroll'))
+            .overlaps(tester.getRect(button('Senyapkan muzik'))),
+        isFalse,
+      );
       final atDoa = offset(tester);
-      expect(tester.getTopLeft(find.text('Doa')).dy, closeTo(36, 12));
+      expect(tester.getRect(find.byType(DoaSection)).top, greaterThan(0));
 
       await tester.tap(resume);
       await run(tester, 14);
       expect(offset(tester), greaterThan(atDoa));
       expect(running, findsNothing);
+      expect(offset(tester), pages(tester).position.maxScrollExtent);
 
-      await tester.ensureVisible(button('Kembali ke atas'));
-      await tester.pump();
+      // Nothing hides behind the bottom bar or runs into the next screen.
+      final bar = tester.getRect(find.byType(BottomNav));
+      for (final board in find.byType(Artboard).evaluate()) {
+        final box = board.renderObject! as RenderBox;
+        final y = box.localToGlobal(Offset.zero).dy + offset(tester);
+        final top = y % size.height;
+        final height =
+            box.localToGlobal(Offset(0, box.size.height)).dy +
+            offset(tester) -
+            y;
+        expect(top + height, lessThanOrEqualTo(bar.top));
+      }
+
       await tester.tap(button('Kembali ke atas'));
       await run(tester, 2);
       expect(offset(tester), 0);
     });
   }
 
-  testWidgets('the vinyl toggles the music and the heart saves the date', (
-    tester,
-  ) async {
-    await open(tester, const Size(390, 844));
-    await tester.tap(button('Hentikan muzik'));
-    await run(tester, 0.3);
-    expect(music.isPlaying, isFalse);
-    expect(find.text('Play Music'), findsOneWidget);
+  testWidgets(
+    'the floating button silences the music and the heart saves the date',
+    (tester) async {
+      await open(tester, const Size(390, 844));
+      await run(tester, 8);
+      expect(running, findsOneWidget);
+      await tester.tap(button('Senyapkan muzik'));
+      await run(tester, 0.3);
+      expect(music.isPlaying, isFalse);
+      expect(running, findsOneWidget, reason: 'the tour goes on');
+      await tester.tap(button('Bunyikan muzik'));
+      await run(tester, 0.3);
+      expect(music.isPlaying, isTrue);
 
-    await tester.ensureVisible(button('Simpan tarikh'));
-    await run(tester, 1);
-    // Again, now that the section has finished sliding in.
-    await tester.ensureVisible(button('Simpan tarikh'));
-    await tester.pump();
-    await tester.tap(button('Simpan tarikh'));
-    await run(tester, 0.6);
-    expect(find.text('Google Calendar'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Tutup'));
-    await run(tester, 0.6);
-    expect(find.text('Google Calendar'), findsNothing);
-  });
+      await show(tester, button('Simpan tarikh'));
+      await tester.tap(button('Simpan tarikh'));
+      await run(tester, 0.6);
+      expect(find.text('Google Calendar'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Tutup'));
+      await run(tester, 0.6);
+      expect(find.text('Google Calendar'), findsNothing);
+    },
+  );
 
   for (final size in const [Size(320, 568), Size(390, 844), Size(1280, 800)]) {
     testWidgets('every bottom bar button works at ${size.width}', (
@@ -225,6 +268,90 @@ void main() {
       expect(find.text('Ayie'), findsOneWidget);
     });
   }
+
+  const phones = [
+    Size(280, 653),
+    Size(320, 480),
+    Size(360, 640),
+    Size(360, 800),
+    Size(375, 667),
+    Size(393, 852),
+    Size(430, 932),
+    Size(673, 841),
+    Size(568, 320),
+    Size(667, 375),
+    Size(932, 430),
+  ];
+  for (final size in phones) {
+    for (final textScale in [1.0, 1.3]) {
+      testWidgets('fits ${size.width}x${size.height}, text x$textScale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, size);
+        final bar = tester.getRect(find.byType(BottomNav));
+
+        // On an upright phone, the doa and the music button stay apart.
+        if (size.height > size.width) {
+          await show(tester, find.byType(DoaSection));
+          expect(
+            tester
+                .getRect(find.byType(DoaSection))
+                .overlaps(tester.getRect(button('Senyapkan muzik'))),
+            isFalse,
+          );
+        }
+        for (final label in ['Hubungi', 'RSVP', 'Kalendar', 'Lokasi']) {
+          await tester.tap(button(label));
+          await run(tester, 0.6);
+          final close = tester.getRect(find.bySemanticsLabel('Tutup'));
+          expect(close.top, greaterThanOrEqualTo(0));
+          expect(close.right, lessThanOrEqualTo(size.width));
+          await tester.tap(button(label));
+          await run(tester, 0.6);
+        }
+        await tester.tap(button('Muzik'));
+        await run(tester, 0.6);
+        if (textScale == 1) {
+          expect(
+            tester.getRect(button('Jeda')).bottom,
+            lessThanOrEqualTo(bar.top),
+          );
+        }
+      });
+    }
+  }
+
+  testWidgets('turning the phone keeps the section and the tour works', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 844));
+    await show(tester, find.byType(InvitationSection));
+    double top() => tester.getTopLeft(find.byType(InvitationSection)).dy;
+    tester.view.physicalSize = const Size(844, 390);
+    await run(tester, 1);
+    expect(top(), inInclusiveRange(0, 60));
+    expect(
+      tester.getSize(find.byType(InvitationSection)).width,
+      greaterThan(400),
+      reason: 'large enough to read',
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    await run(tester, 1);
+    expect(offset(tester), 3 * 844);
+  });
+
+  testWidgets('the tour reaches the doa on a sideways phone', (tester) async {
+    await open(tester, const Size(844, 390));
+    for (var i = 0; i < 400 && resume.evaluate().isEmpty; i++) {
+      await run(tester, 0.25);
+    }
+    expect(resume, findsOneWidget);
+    final box = tester.getRect(find.byType(DoaSection));
+    expect(box.top, greaterThanOrEqualTo(0));
+    expect(box.top, lessThan(100));
+  });
 
   testWidgets('the 20th is under Saturday', (tester) async {
     await open(tester, const Size(589, 1000));
@@ -261,10 +388,10 @@ void main() {
     await run(tester, 8);
     expect(running, findsOneWidget);
     final before = offset(tester);
-    await tester.dragFrom(const Offset(195, 400), const Offset(0, -150));
-    await run(tester, 0.5);
+    await tester.flingFrom(const Offset(195, 400), const Offset(0, -150), 900);
+    await run(tester, 1.5);
     expect(running, findsNothing);
-    expect(offset(tester), greaterThan(before + 100));
+    expect(offset(tester), before + 844, reason: 'exactly one screen');
     final stopped = offset(tester);
     await run(tester, 12);
     expect(offset(tester), stopped);
@@ -284,18 +411,55 @@ void main() {
       expect(resume, findsOneWidget);
       expect(offset(tester), page);
       for (var i = 0; i < 12; i++) {
+        if (offset(tester) != page) break;
         await tester.dragFrom(const Offset(195, 300), const Offset(0, -200));
-        await run(tester, 0.3);
+        await run(tester, 1);
       }
-      expect(offset(tester), greaterThan(page));
+      expect(offset(tester), page + 844, reason: 'exactly one screen');
     },
   );
+
+  testWidgets('the wheel and the keyboard go one screen at a time', (
+    tester,
+  ) async {
+    await open(tester, const Size(1280, 800));
+    var time = const Duration(seconds: 10);
+    Future<void> wheel(double dy, {int events = 1}) async {
+      for (var i = 0; i < events; i++) {
+        time += const Duration(milliseconds: 16);
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            timeStamp: time,
+            position: const Offset(640, 300),
+            scrollDelta: Offset(0, dy),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      time += const Duration(seconds: 1);
+      await run(tester, 1);
+    }
+
+    await wheel(100);
+    expect(offset(tester), 800);
+    await wheel(40, events: 30);
+    expect(offset(tester), 1600);
+    await wheel(-100);
+    expect(offset(tester), 800);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await run(tester, 1);
+    expect(offset(tester), 1600);
+
+    // Turning the phone or window keeps the same screen.
+    tester.view.physicalSize = const Size(800, 1000);
+    await run(tester, 1);
+    expect(offset(tester), 2000);
+  });
 
   testWidgets('RSVP validates, submits, then resets', (tester) async {
     await open(tester, const Size(390, 844));
     Future<void> openRsvp() async {
-      await tester.ensureVisible(button('Buka borang RSVP'));
-      await run(tester, 1);
+      await show(tester, button('Buka borang RSVP'));
       await tester.tap(button('Buka borang RSVP'));
     }
 

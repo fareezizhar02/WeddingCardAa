@@ -4,18 +4,21 @@ import 'package:flutter/widgets.dart';
 
 enum AutoScrollState { idle, running, pausedDoa, stoppedUser, done }
 
+/// The screens of the card after the cover, in order.
 enum CardSection {
   countdown,
+  calendar,
   invitation,
   aturCara,
   location,
   rsvp,
+  dressCode,
   doa,
   responses,
   contact,
 }
 
-/// Guides the guest through the card, section by section.
+/// Guides the guest through the card, one screen at a time.
 ///
 /// It waits after opening, visits each section, pauses at the doa until the
 /// guest taps "Sambung Auto-scroll", then visits the wishes and ends at the contacts.
@@ -26,7 +29,7 @@ class AutoScrollEngine extends ChangeNotifier {
     this.resumeChipDelay = const Duration(seconds: 2),
   });
 
-  final ScrollController scrollController;
+  final PageController scrollController;
   final Duration startDelay;
   final Duration resumeChipDelay;
 
@@ -35,18 +38,20 @@ class AutoScrollEngine extends ChangeNotifier {
       section: GlobalKey(debugLabel: section.name),
   };
 
+  /// The doa box itself, inside its screen.
+  final doaBox = GlobalKey(debugLabel: 'doaBox');
+
   /// Jump instead of animating, for guests who prefer reduced motion.
   bool reduceMotion = false;
 
-  /// Space left above a section when it is scrolled to.
-  static const _topMargin = 24.0;
-
   static const _tour = [
     (CardSection.countdown, Duration(seconds: 5)),
+    (CardSection.calendar, Duration(seconds: 4)),
     (CardSection.invitation, Duration(seconds: 7)),
     (CardSection.aturCara, Duration(seconds: 4)),
     (CardSection.location, Duration(seconds: 4)),
     (CardSection.rsvp, Duration(seconds: 4)),
+    (CardSection.dressCode, Duration(seconds: 4)),
     (CardSection.doa, Duration.zero),
   ];
 
@@ -106,7 +111,14 @@ class AutoScrollEngine extends ChangeNotifier {
     final run = _run;
     _set(AutoScrollState.running);
     for (final (section, pause) in _tour) {
+      // Some screens are hidden when the couple has nothing to show there.
+      if (keys[section]?.currentContext == null) continue;
       await _scrollTo(section);
+      if (_isTall(section)) {
+        // On a sideways phone: show the lower part too.
+        if (!await _hold(pause, run)) return;
+        await _scrollTo(section, end: true);
+      }
       if (!await _hold(pause, run)) return;
     }
     _set(AutoScrollState.pausedDoa);
@@ -127,32 +139,37 @@ class AutoScrollEngine extends ChangeNotifier {
     return run == _run;
   }
 
-  Future<void> _scrollTo(CardSection section) async {
-    final center = section == CardSection.rsvp;
+  bool _isTall(CardSection section) {
+    final box = keys[section]?.currentContext?.findRenderObject();
+    return box is RenderBox &&
+        scrollController.hasClients &&
+        box.size.height > scrollController.position.viewportDimension + 40;
+  }
+
+  /// Brings the top of [section] to the top of the screen, or with [end] its
+  /// bottom to the bottom.
+  Future<void> _scrollTo(CardSection section, {bool end = false}) async {
     final box = keys[section]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize || !scrollController.hasClients) {
       return;
     }
     final position = scrollController.position;
-    // Through localToGlobal, as the artwork sections are scaled to the screen.
-    final anchor = Offset(0, center ? box.size.height / 2 : 0);
-    final y = box.localToGlobal(anchor).dy + position.pixels;
-    final wanted = y - (center ? position.viewportDimension / 2 : _topMargin);
-    final target = wanted.clamp(0.0, position.maxScrollExtent);
-
-    final distance = (target - position.pixels).abs();
-    if (distance < 2) return;
+    final top = box.localToGlobal(Offset.zero).dy + position.pixels;
+    final target =
+        (end ? top + box.size.height - position.viewportDimension : top).clamp(
+          0.0,
+          position.maxScrollExtent,
+        );
     if (reduceMotion) {
       scrollController.jumpTo(target);
       return;
     }
 
     final run = _run;
-    final millis = (450 + distance * 0.35).clamp(650, 2000).round();
     _animating = true;
     await scrollController.animateTo(
       target,
-      duration: Duration(milliseconds: millis),
+      duration: const Duration(milliseconds: 1000),
       curve: Curves.easeInOutCubic,
     );
     if (run == _run) _animating = false;

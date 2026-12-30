@@ -88,7 +88,7 @@ abstract final class EventDetails {
   static const String? songImage = 'assets/images/lagu.jpg';
 
   /// Where in the song to start.
-  static const musicStart = Duration.zero;
+  static const musicStart = Duration(seconds: 53);
 
   // RSVP
   /// Shown under the RSVP envelope, if there is one. Example: '16 April 2026'.

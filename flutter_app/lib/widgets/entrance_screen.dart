@@ -108,9 +108,13 @@ class _EntranceScreenState extends State<EntranceScreen>
               alwaysIncludeSemantics: true,
               duration: const Duration(milliseconds: 600),
               child: FittedBox(
-                child: SizedBox(
-                  width: Artboard.width,
-                  child: Artboard(height: 570, children: _layers()),
+                child: Padding(
+                  // The tall letters reach above the artboard.
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: SizedBox(
+                    width: Artboard.width,
+                    child: Artboard(height: 570, children: _layers()),
+                  ),
                 ),
               ),
             ),

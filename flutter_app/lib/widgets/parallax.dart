@@ -5,8 +5,9 @@ import 'artboard.dart';
 
 /// Gives decoration depth: it moves at its own speed while the card scrolls.
 ///
-/// It is in its designed place when it is in the middle of the screen, or as
-/// near to the middle as the card can scroll it. It never takes taps.
+/// It is in its designed place while its own screen of the card is showing. On
+/// a page without screens, that is when it is in the middle, or as near to it
+/// as the page can scroll. It never takes taps.
 class Parallax extends StatelessWidget {
   const Parallax({
     super.key,
@@ -113,12 +114,15 @@ class _RenderParallax extends RenderProxyBox {
     final scale = localToGlobal(centre + const Offset(0, 1)).dy - y;
     if (scale <= 0) return Matrix4.identity();
 
-    // The top and bottom of the card can never reach the middle.
     final atTop = y + position.pixels;
-    final rest = (position.viewportDimension / 2).clamp(
-      atTop - position.maxScrollExtent,
-      atTop,
-    );
+    final rest = position.physics is PageScrollPhysics
+        // Where it is while its own screen is showing.
+        ? atTop % position.viewportDimension
+        // The top and bottom of the page can never reach the middle.
+        : (position.viewportDimension / 2).clamp(
+            atTop - position.maxScrollExtent,
+            atTop,
+          );
     final shift = ((y - rest) * _depth / scale).clamp(-_limit, _limit);
     return Matrix4.translationValues(centre.dx, centre.dy + shift, 0)
       ..rotateZ(shift * _turn)

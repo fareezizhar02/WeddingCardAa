@@ -12,6 +12,7 @@ class ScrollCard extends StatefulWidget {
     required this.maxHeight,
     required this.child,
     this.cue,
+    this.onLeave,
   });
 
   final String title;
@@ -19,6 +20,10 @@ class ScrollCard extends StatefulWidget {
 
   /// Hint shown while the content is scrollable and still at the top.
   final String? cue;
+
+  /// Called when the guest swipes past the end (1) or the start (-1), having
+  /// started there. Replaces scrolling the page along.
+  final ValueChanged<int>? onLeave;
   final Widget child;
 
   @override
@@ -28,6 +33,33 @@ class ScrollCard extends StatefulWidget {
 class _ScrollCardState extends State<ScrollCard> {
   final _controller = ScrollController();
   bool _showCue = false;
+
+  /// For [ScrollCard.onLeave]: where the swipe may leave, and how far it went.
+  bool _fromStart = false;
+  bool _fromEnd = false;
+  double _beyond = 0;
+
+  static const _leaveDistance = 48.0;
+
+  void _onSwipe(ScrollNotification notification, ValueChanged<int> onLeave) {
+    if (notification is ScrollStartNotification) {
+      _fromStart = notification.metrics.extentBefore < 1;
+      _fromEnd = notification.metrics.extentAfter < 1;
+      _beyond = 0;
+    } else if (notification is OverscrollNotification &&
+        notification.dragDetails != null) {
+      _beyond += notification.overscroll;
+      final direction = _fromEnd && _beyond > _leaveDistance
+          ? 1
+          : _fromStart && _beyond < -_leaveDistance
+          ? -1
+          : 0;
+      if (direction == 0) return;
+      // Once per swipe.
+      _fromStart = _fromEnd = false;
+      onLeave(direction);
+    }
+  }
 
   @override
   void dispose() {
@@ -46,7 +78,9 @@ class _ScrollCardState extends State<ScrollCard> {
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (notification is OverscrollNotification) {
+    if (widget.onLeave case final onLeave?) {
+      _onSwipe(notification, onLeave);
+    } else if (notification is OverscrollNotification) {
       final page = Scrollable.maybeOf(context)?.position;
       if (page != null) {
         final target = (page.pixels + notification.overscroll).clamp(
