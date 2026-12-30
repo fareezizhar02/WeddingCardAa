@@ -1,6 +1,6 @@
 # Kad Jemputan Ayie & Iza (Flutter)
 
-Flutter version of the Next.js wedding card in the parent folder. Runs on web,
+The wedding card, served by the Next.js site in the parent folder. Runs on web,
 Android and iOS.
 
 ## Run
