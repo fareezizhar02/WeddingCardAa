@@ -12,6 +12,7 @@ import 'package:wedding_invitation/theme/app_theme.dart';
 import 'package:wedding_invitation/widgets/artboard.dart';
 import 'package:wedding_invitation/widgets/bottom_nav.dart';
 import 'package:wedding_invitation/widgets/motion.dart';
+import 'package:wedding_invitation/widgets/screen_deco.dart';
 import 'package:wedding_invitation/widgets/sections/doa_section.dart';
 import 'package:wedding_invitation/widgets/sections/event_sections.dart';
 
@@ -93,7 +94,11 @@ PageController pages(WidgetTester tester) =>
 /// Goes to the screen of the card that holds [finder].
 Future<void> show(WidgetTester tester, Finder finder) async {
   final controller = pages(tester);
-  final y = tester.getCenter(finder).dy + controller.offset;
+  // The sections move at their own speed, so go by the screen around them.
+  final screen = find.ancestor(of: finder, matching: find.byType(ScreenDeco));
+  final y =
+      tester.getCenter(screen.evaluate().isEmpty ? finder : screen).dy +
+      controller.offset;
   controller.jumpToPage(y ~/ controller.position.viewportDimension);
   await run(tester, 1.2);
 }
@@ -197,16 +202,34 @@ void main() {
 
       // Nothing hides behind the bottom bar or runs into the next screen.
       final bar = tester.getRect(find.byType(BottomNav));
-      for (final board in find.byType(Artboard).evaluate()) {
-        final box = board.renderObject! as RenderBox;
-        final y = box.localToGlobal(Offset.zero).dy + offset(tester);
-        final top = y % size.height;
-        final height =
-            box.localToGlobal(Offset(0, box.size.height)).dy +
-            offset(tester) -
-            y;
-        expect(top + height, lessThanOrEqualTo(bar.top));
+      final last = offset(tester);
+      var checked = 0;
+      for (var y = 0.0; y <= last; y += size.height) {
+        pages(tester).jumpTo(y);
+        await tester.pump();
+        for (final board in find.byType(Artboard).evaluate()) {
+          final box = board.renderObject! as RenderBox;
+          final top = box.localToGlobal(Offset.zero).dy;
+          final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+          if (bottom <= 0 || top >= size.height) continue;
+          expect(top, greaterThanOrEqualTo(0));
+          expect(bottom, lessThanOrEqualTo(bar.top));
+          checked++;
+        }
       }
+      expect(checked, find.byType(Artboard).evaluate().length);
+
+      // The credit ends the card, clear of the contacts and the bar.
+      final credit = tester.getRect(find.text('Direka oleh FareeZanis'));
+      expect(credit.bottom, inInclusiveRange(bar.top - 20, bar.top));
+      expect(
+        credit.top,
+        greaterThan(tester.getRect(find.text(EventDetails.hashtag)).bottom),
+      );
+      expect(
+        credit.overlaps(tester.getRect(button('Senyapkan muzik'))),
+        isFalse,
+      );
 
       await tester.tap(button('Kembali ke atas'));
       await run(tester, 2);
@@ -250,7 +273,7 @@ void main() {
 
       for (final (label, content) in const [
         ('Hubungi', 'Wakil Keluarga'),
-        ('RSVP', 'Hantar melalui WhatsApp'),
+        ('RSVP', 'Hantar RSVP'),
         ('Kalendar', 'Google Calendar'),
         ('Lokasi', 'Klik untuk arah tuju'),
       ]) {
@@ -456,6 +479,29 @@ void main() {
     expect(offset(tester), 2000);
   });
 
+  testWidgets('tapping any part of the RSVP envelope opens the form', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 844));
+    final envelope = button('Buka borang RSVP');
+    await show(tester, envelope);
+    final area = tester.getRect(envelope);
+    for (final spot in [
+      tester.getCenter(find.text('DI SINI')),
+      // The seal, a corner of the envelope and the words below it.
+      area.topLeft + Offset(area.width * 0.5, area.height * 0.57),
+      area.topLeft + Offset(area.width * 0.27, area.height * 0.75),
+      tester.getCenter(find.text('Sila sahkan kehadiran anda')),
+    ]) {
+      await tester.tapAt(spot);
+      await run(tester, 0.6);
+      expect(find.text('Hantar RSVP'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Tutup'));
+      await run(tester, 0.6);
+      expect(find.text('Hantar RSVP'), findsNothing);
+    }
+  });
+
   testWidgets('RSVP validates, submits, then resets', (tester) async {
     await open(tester, const Size(390, 844));
     Future<void> openRsvp() async {
@@ -467,9 +513,9 @@ void main() {
     await run(tester, 0.6);
 
     Future<void> send() async {
-      await tester.ensureVisible(find.text('Hantar melalui WhatsApp'));
+      await tester.ensureVisible(find.text('Hantar RSVP'));
       await tester.pump();
-      await tester.tap(find.text('Hantar melalui WhatsApp'));
+      await tester.tap(find.text('Hantar RSVP'));
       await run(tester, 0.5);
     }
 

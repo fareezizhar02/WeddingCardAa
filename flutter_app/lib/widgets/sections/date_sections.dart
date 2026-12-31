@@ -53,8 +53,8 @@ class _CountdownSectionState extends State<CountdownSection> {
           left: 450,
           top: 235,
           width: 70,
-          depth: 0.12,
-          limit: 7,
+          depth: 0.3,
+          limit: 60,
         ),
         for (final (x, value, label) in units) ...[
           Label(value.padLeft(2, '0'), x, 312, AppText.digits(54), width: 90),

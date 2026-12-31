@@ -5,6 +5,7 @@ import '../data/event_details.dart';
 import '../theme/app_theme.dart';
 import 'bottom_nav.dart';
 import 'motion.dart';
+import 'screen_deco.dart';
 import 'sections/cover_section.dart';
 import 'sections/date_sections.dart';
 import 'sections/doa_section.dart';
@@ -85,16 +86,25 @@ class CardContent extends StatelessWidget {
     ],
   );
 
-  Widget _section(CardSection section, Widget child) =>
-      _Screen(key: sectionKeys[section], child: child);
+  Widget _section(CardSection section, Widget child) => _Screen(
+    key: sectionKeys[section],
+    section: section,
+    footer: section == CardSection.contact ? const Credit() : null,
+    child: child,
+  );
 }
 
 /// Exactly one screen tall, with [child] centred above the bottom bar.
 /// Artboards shrink to fit the space by themselves. On a sideways phone that
 /// would be unreadable, so there the sections are taller than the screen.
 class _Screen extends StatelessWidget {
-  const _Screen({super.key, required this.child});
+  const _Screen({super.key, this.section, this.footer, required this.child});
 
+  /// Whose decorations to show. None when sideways: there is no space.
+  final CardSection? section;
+
+  /// Shown at the bottom of the screen, just above the bottom bar.
+  final Widget? footer;
   final Widget child;
 
   @override
@@ -109,7 +119,17 @@ class _Screen extends StatelessWidget {
       bottom: BottomNav.heightOf(context) + (context.isTiny ? 6 : 12),
     ),
     alignment: Alignment.center,
-    child: child,
+    child: switch (section) {
+      final section? when !context.isSideways => Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          ScreenDeco(section: section, child: child),
+          ?footer,
+        ],
+      ),
+      _ when footer == null => child,
+      _ => Column(mainAxisSize: MainAxisSize.min, children: [child, ?footer]),
+    },
   );
 }
 

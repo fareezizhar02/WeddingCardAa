@@ -6,7 +6,11 @@ const nextConfig = {
     return [{ source: '/', destination: '/ayie-iza', permanent: false }]
   },
   async rewrites() {
-    return [{ source: '/ayie-iza', destination: '/ayie-iza/index.html' }]
+    return [
+      { source: '/ayie-iza', destination: '/ayie-iza/index.html' },
+      // The couple's guest list.
+      { source: '/ayie-iza/responses', destination: '/ayie-iza/index.html' },
+    ]
   },
 }
 

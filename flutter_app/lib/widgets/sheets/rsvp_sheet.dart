@@ -55,7 +55,7 @@ class _RsvpSheetState extends State<RsvpSheet> {
       await RsvpService.instance.submit(
         nama: _nama.text,
         kehadiran: _kehadiran!,
-        pax: _pax?.toString() ?? '',
+        pax: _kehadiran == _hadir ? '$_pax' : '',
         ucapan: _ucapan.text,
       );
     } catch (e) {

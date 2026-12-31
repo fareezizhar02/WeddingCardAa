@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/event_details.dart';
 import '../../services/links.dart';
 import '../../theme/app_theme.dart';
+import '../alive.dart';
 import '../artboard.dart';
 import '../motion.dart';
 
@@ -25,8 +26,8 @@ class InvitationSection extends StatelessWidget {
           'plaque_flowers',
           left: 360,
           width: 180,
-          depth: 0.12,
-          limit: 28,
+          depth: 0.3,
+          limit: 90,
         ),
         // The basmala as one calligraphic glyph.
         Label(
@@ -160,8 +161,8 @@ class LocationSection extends StatelessWidget {
         'letter_sprigs',
         left: 320,
         width: 160,
-        depth: -0.12,
-        limit: 45,
+        depth: -0.3,
+        limit: 110,
       ),
       const _Letter(
         from: 0,
@@ -208,7 +209,7 @@ class LocationSection extends StatelessWidget {
   );
 }
 
-/// The heart in the envelope that opens the RSVP form.
+/// The heart in the envelope. Tapping anywhere on it opens the RSVP form.
 class RsvpSection extends StatelessWidget {
   const RsvpSection({super.key, required this.onRsvp});
 
@@ -220,7 +221,15 @@ class RsvpSection extends StatelessWidget {
   static const _top = 868.0;
 
   @override
-  Widget build(BuildContext context) => Artboard(
+  Widget build(BuildContext context) => Tappable(
+    onTap: onRsvp,
+    label: 'Buka borang RSVP',
+    hoverScale: 1.02,
+    radius: 24,
+    child: _artwork(),
+  );
+
+  Widget _artwork() => Artboard(
     height: 1420 - _top,
     children: [
       const _Letter(
@@ -259,43 +268,38 @@ class RsvpSection extends StatelessWidget {
         left: 60,
         top: 890 - _top,
         width: 460,
-        depth: 0.3,
+        depth: 0.7,
+        child: Butterflies.apart(),
       ),
       At(
         291,
         1010 - _top,
         width: 230,
-        child: Tappable(
-          onTap: onRsvp,
-          label: 'Buka borang RSVP',
-          hoverScale: 1.05,
-          radius: 60,
-          child: SizedBox(
-            width: 220,
-            height: 170,
-            child: Transform.rotate(
-              angle: _tilt,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      text: 'R',
-                      style: AppText.script(
-                        84,
-                        height: 1,
-                      ).copyWith(letterSpacing: 22),
-                      children: [
-                        TextSpan(
-                          text: 'SVP',
-                          style: AppText.serif(54, height: 1),
-                        ),
-                      ],
-                    ),
+        child: SizedBox(
+          width: 220,
+          height: 170,
+          child: Transform.rotate(
+            angle: _tilt,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: 'R',
+                    style: AppText.script(
+                      84,
+                      height: 1,
+                    ).copyWith(letterSpacing: 22),
+                    children: [
+                      TextSpan(
+                        text: 'SVP',
+                        style: AppText.serif(54, height: 1),
+                      ),
+                    ],
                   ),
-                  Text('DI SINI', style: AppText.serif(25, height: 1)),
-                ],
-              ),
+                ),
+                Text('DI SINI', style: AppText.serif(25, height: 1)),
+              ],
             ),
           ),
         ),
@@ -358,6 +362,16 @@ class DressCodeSection extends StatelessWidget {
   );
 }
 
+/// Who made the card, at the very end, just above the bottom bar.
+class Credit extends StatelessWidget {
+  const Credit({super.key});
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+    child: Text('Direka oleh FareeZanis', style: AppText.serif(14)),
+  );
+}
+
 /// Family representatives, then a button back to the top.
 class ContactSection extends StatelessWidget {
   const ContactSection({super.key, required this.onBackToTop});
@@ -366,7 +380,7 @@ class ContactSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Artboard(
-    height: 620,
+    height: 570,
     children: [
       Label('Hubungi', 294, 60, AppText.script(100)),
       for (final (index, contact) in EventDetails.contacts.indexed)
@@ -397,7 +411,6 @@ class ContactSection extends StatelessWidget {
       ),
       Label('Kembali', 294, 478, AppText.serif(23)),
       Label(EventDetails.hashtag, 294, 540, AppText.serif(24)),
-      Label('Direka oleh FareeZanis', 294, 580, AppText.serif(20)),
     ],
   );
 

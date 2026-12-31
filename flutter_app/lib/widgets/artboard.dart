@@ -40,6 +40,7 @@ class Art extends StatelessWidget {
     this.width = Artboard.width,
     this.depth = 0,
     this.limit = double.infinity,
+    this.child,
   });
 
   final String name;
@@ -51,14 +52,19 @@ class Art extends StatelessWidget {
   final double depth;
   final double limit;
 
+  /// Shown instead of the image, for artwork that moves.
+  final Widget? child;
+
   @override
   Widget build(BuildContext context) {
-    final image = Image.asset(
-      'assets/art/$name.webp',
-      width: width,
-      excludeFromSemantics: true,
-      filterQuality: FilterQuality.medium,
-    );
+    final image =
+        child ??
+        Image.asset(
+          'assets/art/$name.webp',
+          width: width,
+          excludeFromSemantics: true,
+          filterQuality: FilterQuality.medium,
+        );
     return Positioned(
       left: left,
       top: top,

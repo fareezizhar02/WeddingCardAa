@@ -163,7 +163,7 @@ class _Wishes extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScrollCard(
     title: 'Ucapan',
-    maxHeight: context.screenHeight * 0.6,
+    maxHeight: context.screenHeight * 0.53,
     child: wishes.isEmpty
         ? Text(
             'Belum ada ucapan lagi.',

@@ -64,7 +64,7 @@ const RESOURCES = {"assets/AssetManifest.bin": "273b982a2600ec19ac25bef8d7b72f91
 "canvaskit/skwasm.wasm": "39dd80367a4e71582d234948adc521c0",
 "favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "flutter.js": "83d881c1dbb6d6bcd6b42e274605b69c",
-"flutter_bootstrap.js": "213e56b5cdf52db1f2e6fdd87074c24e",
+"flutter_bootstrap.js": "bab405b44134bade7aa87ebe52f00940",
 "icons/Icon-192.png": "ac9a721a12bbc803b44f645561ecb1e1",
 "icons/Icon-512.png": "96e752610906ba2a93c65f8abe1645f1",
 "icons/Icon-maskable-192.png": "c457ef57daa1d16f64b27b786ec2ea3c",
@@ -72,7 +72,7 @@ const RESOURCES = {"assets/AssetManifest.bin": "273b982a2600ec19ac25bef8d7b72f91
 "images/thumbnail.jpg": "ad4307cd11e199db3e6d878eb425e4de",
 "index.html": "f8a170e5f1d5911be7a09e032998d257",
 "/": "f8a170e5f1d5911be7a09e032998d257",
-"main.dart.js": "26b680e778675d9f5a89d5bb4d2f3a6f",
+"main.dart.js": "839917dced9113d3d337ac796b3aad95",
 "manifest.json": "0962df0373a1cfeb479d4bbd9bc760e4",
 "vercel.json": "3ce034f37a6661efc8073a99b87d2c87",
 "version.json": "fa62a0f385fd246e09c15612da75b2b8"};

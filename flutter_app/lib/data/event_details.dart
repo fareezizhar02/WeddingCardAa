@@ -100,12 +100,16 @@ abstract final class EventDetails {
   /// Google Form that stores RSVPs, and the Apps Script that lists them. Each
   /// couple needs their own. Without [responsesUrl], the wishes section and the
   /// `/responses` page are hidden.
-  static const String? rsvpFormUrl = null;
-  static const String? responsesUrl = null;
-  static const entryNama = 'entry.1348222147';
-  static const entryKehadiran = 'entry.1204336256';
-  static const entryPax = 'entry.1892659575';
-  static const entryUcapan = 'entry.702050704';
+  // ignore: unnecessary_nullable_for_final_variable_declarations
+  static const String? rsvpFormUrl =
+      'https://docs.google.com/forms/d/e/1FAIpQLSdUHczhq6ruY-oAi4OnOTgYnpg5F5N1T2t6SnQttozAA2HbzA/formResponse';
+  // ignore: unnecessary_nullable_for_final_variable_declarations
+  static const String? responsesUrl =
+      'https://script.google.com/macros/s/AKfycbyZE5tfoQGlwG-xuqbiIzJzT4Q8gnRtL_Sn7FsZZzvHWPzzUCXa_J3ESGjvbgVxCbxdXQ/exec';
+  static const entryNama = 'entry.1243847992';
+  static const entryKehadiran = 'entry.1989445514';
+  static const entryPax = 'entry.1495403671';
+  static const entryUcapan = 'entry.555144507';
 }
 
 class ProgrammeEntry {

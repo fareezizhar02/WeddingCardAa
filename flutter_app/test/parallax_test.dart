@@ -35,9 +35,13 @@ void main() {
         ),
       );
 
-  Future<List<double>> scroll(WidgetTester tester, double to) async {
+  Future<void> scrollTo(WidgetTester tester, double to) async {
     tester.state<ScrollableState>(find.byType(Scrollable)).position.jumpTo(to);
     await tester.pump();
+  }
+
+  Future<List<double>> scroll(WidgetTester tester, double to) async {
+    await scrollTo(tester, to);
     return [
       for (final key in [page, near, far])
         tester.getTopLeft(find.byKey(key)).dy,
@@ -52,6 +56,34 @@ void main() {
     expect(await scroll(tester, 60), [-60, -90, -30]);
     expect(await scroll(tester, 200), [-200, -300, -160]);
     expect(await scroll(tester, 0), [0, 0, 0]);
+  });
+
+  testWidgets('buttons can be tapped where they are shown', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SingleChildScrollView(
+          child: Column(
+            children: [
+              const SizedBox(height: 300),
+              Parallax(
+                depth: 0.5,
+                takesTaps: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => taps++,
+                  child: const SizedBox.square(key: near, dimension: 200),
+                ),
+              ),
+              const SizedBox(height: 3000),
+            ],
+          ),
+        ),
+      ),
+    );
+    await scrollTo(tester, 100);
+    await tester.tapAt(tester.getCenter(find.byKey(near)));
+    expect(taps, 1);
   });
 
   testWidgets('nothing drifts with reduced motion', (tester) async {

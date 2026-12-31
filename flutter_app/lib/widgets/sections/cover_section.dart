@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/event_details.dart';
 import '../../theme/app_theme.dart';
+import '../alive.dart';
 import '../artboard.dart';
 
 /// Envelope with the couple's names, the date medallion and the monogram.
@@ -17,15 +18,16 @@ class CoverSection extends StatelessWidget {
     return Artboard(
       height: 930,
       children: [
-        const Art('cover_back', top: 30, depth: -0.22, limit: 110),
+        const Art('cover_back', top: 30, depth: -0.35, limit: 200),
         const Art('cover'),
-        const Art('cover_flowers', left: 20, top: 60, width: 540, depth: 0.22),
+        const Art('cover_flowers', left: 20, top: 60, width: 540, depth: 0.45),
         const Art(
           'cover_butterflies',
           left: 460,
           top: 235,
           width: 110,
-          depth: 0.5,
+          depth: 0.9,
+          child: Butterflies.pair(wander: 14),
         ),
         Label(EventDetails.eventType, 293, 341, AppText.serif(20, height: 1.1)),
         Label(EventDetails.groomShort, 293, 421, name, width: 210),

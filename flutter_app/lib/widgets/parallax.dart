@@ -1,19 +1,21 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'alive.dart';
 import 'artboard.dart';
 
 /// Gives decoration depth: it moves at its own speed while the card scrolls.
 ///
 /// It is in its designed place while its own screen of the card is showing. On
 /// a page without screens, that is when it is in the middle, or as near to it
-/// as the page can scroll. It never takes taps.
+/// as the page can scroll. Only [takesTaps] lets taps through to the child.
 class Parallax extends StatelessWidget {
   const Parallax({
     super.key,
     required this.depth,
     this.limit = double.infinity,
     this.turn = 0,
+    this.takesTaps = false,
     required this.child,
   });
 
@@ -26,6 +28,9 @@ class Parallax extends StatelessWidget {
 
   /// Radians turned per pixel moved.
   final double turn;
+
+  /// Whether [child] has buttons, rather than being decoration.
+  final bool takesTaps;
   final Widget child;
 
   @override
@@ -36,6 +41,7 @@ class Parallax extends StatelessWidget {
     depth: depth,
     limit: limit,
     turn: turn,
+    takesTaps: takesTaps,
     child: child,
   );
 }
@@ -46,6 +52,7 @@ class _ParallaxLayer extends SingleChildRenderObjectWidget {
     required this.depth,
     required this.limit,
     required this.turn,
+    required this.takesTaps,
     required super.child,
   });
 
@@ -53,14 +60,17 @@ class _ParallaxLayer extends SingleChildRenderObjectWidget {
   final double depth;
   final double limit;
   final double turn;
+  final bool takesTaps;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderParallax(position, depth, limit, turn);
+      _RenderParallax(position, depth, limit, turn)..takesTaps = takesTaps;
 
   @override
   void updateRenderObject(BuildContext context, _RenderParallax renderObject) =>
-      renderObject.update(position, depth, limit, turn);
+      renderObject
+        ..update(position, depth, limit, turn)
+        ..takesTaps = takesTaps;
 }
 
 /// Moves its child while painting, so scrolling needs no rebuild or layout.
@@ -71,6 +81,7 @@ class _RenderParallax extends RenderProxyBox {
   double _depth;
   double _limit;
   double _turn;
+  bool takesTaps = false;
 
   void update(
     ScrollPosition? position,
@@ -145,7 +156,14 @@ class _RenderParallax extends RenderProxyBox {
   }
 
   @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      takesTaps &&
+      result.addWithPaintTransform(
+        transform: _transform,
+        position: position,
+        hitTest: (result, position) =>
+            super.hitTest(result, position: position),
+      );
 }
 
 /// Loose petals along both edges of the card, behind its content.
@@ -154,21 +172,21 @@ class DriftingPetals extends StatelessWidget {
 
   /// Place down the card (0 to 1), distance from the left, size and depth.
   static const _petals = [
-    (0.185, 14.0, 58.0, 0.35),
-    (0.215, 572.0, 46.0, -0.3),
-    (0.27, 566.0, 67.0, 0.45),
-    (0.315, 10.0, 49.0, -0.25),
-    (0.36, 18.0, 64.0, 0.4),
-    (0.40, 576.0, 52.0, -0.3),
-    (0.50, 568.0, 61.0, 0.35),
-    (0.545, 14.0, 49.0, -0.3),
-    (0.60, 570.0, 67.0, 0.45),
-    (0.665, 22.0, 61.0, 0.4),
-    (0.70, 562.0, 49.0, -0.25),
-    (0.745, 30.0, 64.0, 0.35),
-    (0.775, 556.0, 58.0, 0.45),
-    (0.93, 20.0, 55.0, -0.3),
-    (0.955, 566.0, 61.0, 0.35),
+    (0.185, 14.0, 58.0, 0.6),
+    (0.215, 572.0, 46.0, 0.2),
+    (0.27, 566.0, 67.0, 0.8),
+    (0.315, 10.0, 49.0, 0.3),
+    (0.36, 18.0, 64.0, 0.7),
+    (0.40, 576.0, 52.0, 0.2),
+    (0.50, 568.0, 61.0, 0.6),
+    (0.545, 14.0, 49.0, 0.2),
+    (0.60, 570.0, 67.0, 0.8),
+    (0.665, 22.0, 61.0, 0.7),
+    (0.70, 562.0, 49.0, 0.3),
+    (0.745, 30.0, 64.0, 0.6),
+    (0.775, 556.0, 58.0, 0.8),
+    (0.93, 20.0, 55.0, 0.2),
+    (0.955, 566.0, 61.0, 0.6),
   ];
 
   @override
@@ -186,12 +204,10 @@ class DriftingPetals extends StatelessWidget {
               child: Parallax(
                 depth: depth,
                 turn: index.isEven ? 0.008 : -0.008,
-                child: Transform.rotate(
+                child: FloatingPetal(
+                  index % 3 == 1 ? 'petal_cream' : 'petal_maroon',
                   angle: index * 2.4,
-                  child: Image.asset(
-                    'assets/art/petal_${index % 3 == 1 ? 'cream' : 'maroon'}.webp',
-                    excludeFromSemantics: true,
-                  ),
+                  phase: index * 1.3,
                 ),
               ),
             ),
