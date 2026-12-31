@@ -38,6 +38,9 @@ class _InvitationPageState extends State<InvitationPage> {
   final _scroll = PageController();
   late final _engine = AutoScrollEngine(scrollController: _scroll);
 
+  /// Nothing plays or moves while the guest is in another app or tab.
+  late final AppLifecycleListener _lifecycle;
+
   bool _entered = false;
   bool _onMusicPage = false;
 
@@ -50,6 +53,16 @@ class _InvitationPageState extends State<InvitationPage> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _music.leave();
+        _engine.leave();
+      },
+      onShow: () {
+        _music.comeBack();
+        _engine.comeBack();
+      },
+    );
   }
 
   @override
@@ -94,6 +107,7 @@ class _InvitationPageState extends State<InvitationPage> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _lifecycle.dispose();
     _engine.dispose();
     _scroll.dispose();
     _music.dispose();

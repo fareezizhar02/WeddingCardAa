@@ -32,6 +32,12 @@ class FakeMusic extends ChangeNotifier implements MusicController {
     isPlaying = !isPlaying;
     notifyListeners();
   }
+
+  bool away = false;
+  @override
+  void leave() => away = true;
+  @override
+  void comeBack() => away = false;
 }
 
 class FakeService extends RsvpService {
@@ -169,6 +175,9 @@ void main() {
       await open(tester, size);
       expect(music.isPlaying, isTrue);
       expect(find.text('Ayie'), findsOneWidget);
+      // The label shows on the cover already, before anything moves.
+      expect(offset(tester), 0);
+      expect(running, findsOneWidget);
 
       await run(tester, 6);
       expect(running, findsOneWidget);
@@ -477,6 +486,51 @@ void main() {
     tester.view.physicalSize = const Size(800, 1000);
     await run(tester, 1);
     expect(offset(tester), 2000);
+  });
+
+  testWidgets('music and tour wait while the card is not showing', (
+    tester,
+  ) async {
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    void leave() => go(const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+    void comeBack() => go(const [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    const height = 844.0;
+    await open(tester, const Size(390, height));
+
+    // On the cover.
+    leave();
+    expect(music.away, isTrue);
+    await run(tester, 20);
+    expect(offset(tester), 0);
+    comeBack();
+    expect(music.away, isFalse);
+    await run(tester, 8);
+    expect(offset(tester), height);
+
+    // On a section: it carries on from there.
+    leave();
+    await run(tester, 20);
+    expect(offset(tester), height);
+    comeBack();
+    await run(tester, 7);
+    expect(offset(tester), height * 2);
+
+    // A guest who stopped the tour is not moved on return.
+    await tester.tapAt(const Offset(20, 300));
+    leave();
+    await run(tester, 1);
+    comeBack();
+    await run(tester, 12);
+    expect(offset(tester), height * 2);
   });
 
   testWidgets('tapping any part of the RSVP envelope opens the form', (

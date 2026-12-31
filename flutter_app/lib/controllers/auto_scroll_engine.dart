@@ -53,6 +53,8 @@ class AutoScrollEngine extends ChangeNotifier {
     (CardSection.rsvp, Duration(seconds: 4)),
     (CardSection.dressCode, Duration(seconds: 4)),
     (CardSection.doa, Duration.zero),
+    (CardSection.responses, Duration(seconds: 6)),
+    (CardSection.contact, Duration.zero),
   ];
 
   AutoScrollState _state = AutoScrollState.idle;
@@ -65,13 +67,22 @@ class AutoScrollEngine extends ChangeNotifier {
   Completer<void>? _pause;
   bool _animating = false;
 
+  /// Place in [_tour], or -1 while waiting on the cover.
+  int _step = -1;
+
+  /// Whether the tour waits for the guest to come back to the card.
+  bool _away = false;
+
   /// Bumped whenever an in-flight tour must stop.
   int _run = 0;
 
+  /// Starts the tour. It counts as running while still waiting on the cover, so
+  /// that the guest sees the label from the moment the card opens.
   void start() {
     _cancel();
-    _set(AutoScrollState.idle);
-    _timer = Timer(startDelay, _tourToDoa);
+    _set(AutoScrollState.running);
+    _step = -1;
+    _timer = Timer(startDelay, () => _visitFrom(0));
   }
 
   /// Returns to idle, for example when leaving the cover page.
@@ -82,9 +93,7 @@ class AutoScrollEngine extends ChangeNotifier {
 
   /// Ends the tour, or stops it from starting, because the guest took over.
   void stopByUser() {
-    final waitingToStart = _state == AutoScrollState.idle && _timer != null;
-    if (!waitingToStart &&
-        _state != AutoScrollState.running &&
+    if (_state != AutoScrollState.running &&
         _state != AutoScrollState.pausedDoa) {
       return;
     }
@@ -92,35 +101,46 @@ class AutoScrollEngine extends ChangeNotifier {
     _set(AutoScrollState.stoppedUser);
   }
 
-  Future<void> resumeFromDoa() async {
+  void resumeFromDoa() {
     if (_state != AutoScrollState.pausedDoa) return;
     _cancel();
-    final run = _run;
     _set(AutoScrollState.running);
-
-    // Some cards have no wishes section.
-    if (keys[CardSection.responses]?.currentContext != null) {
-      await _scrollTo(CardSection.responses);
-      if (!await _hold(const Duration(seconds: 6), run)) return;
-    }
-    await _scrollTo(CardSection.contact);
-    if (run == _run) _set(AutoScrollState.done);
+    unawaited(_visitFrom(_step + 1));
   }
 
-  Future<void> _tourToDoa() async {
+  /// Holds the tour while the card is not showing.
+  void leave() {
+    if (_state != AutoScrollState.running) return;
+    _cancel();
+    _away = true;
+  }
+
+  /// Carries on with the screen the guest left at.
+  void comeBack() {
+    if (!_away) return;
+    _away = false;
+    _step < 0 ? start() : unawaited(_visitFrom(_step));
+  }
+
+  Future<void> _visitFrom(int first) async {
     final run = _run;
-    _set(AutoScrollState.running);
-    for (final (section, pause) in _tour) {
+    for (_step = first; _step < _tour.length; _step++) {
+      final (section, pause) = _tour[_step];
       // Some screens are hidden when the couple has nothing to show there.
       if (keys[section]?.currentContext == null) continue;
       await _scrollTo(section);
-      if (_isTall(section)) {
+      if (_isTall(section) && pause > Duration.zero) {
         // On a sideways phone: show the lower part too.
         if (!await _hold(pause, run)) return;
         await _scrollTo(section, end: true);
       }
       if (!await _hold(pause, run)) return;
+      if (section == CardSection.doa) return _waitAtDoa();
     }
+    _set(AutoScrollState.done);
+  }
+
+  void _waitAtDoa() {
     _set(AutoScrollState.pausedDoa);
     _timer = Timer(resumeChipDelay, () {
       _showResumeChip = true;
@@ -177,6 +197,7 @@ class AutoScrollEngine extends ChangeNotifier {
 
   void _cancel() {
     _run++;
+    _away = false;
     _timer?.cancel();
     _timer = null;
     // Release a waiting tour, so that it sees the new run and returns.

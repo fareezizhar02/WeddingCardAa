@@ -20,6 +20,10 @@ class MusicController extends ChangeNotifier {
   late final List<StreamSubscription<Object?>> _subs;
   late final Future<void> _ready;
 
+  /// The guest is in another app or tab, where the song must not be heard.
+  bool _away = false;
+  bool _playOnReturn = false;
+
   bool get isPlaying => _player.playing;
   Duration get duration => _player.duration ?? Duration.zero;
   Duration get position => _player.position;
@@ -50,8 +54,30 @@ class MusicController extends ChangeNotifier {
     }
   }
 
-  // play() only completes when playback stops, so it is not awaited.
-  void _play() => unawaited(_guard(_player.play));
+  /// Silences the song while the card is not showing.
+  void leave() {
+    if (_away) return;
+    _away = true;
+    _playOnReturn = isPlaying;
+    if (isPlaying) unawaited(_guard(_player.pause));
+  }
+
+  /// Carries on where the song was, if it was playing.
+  void comeBack() {
+    if (!_away) return;
+    _away = false;
+    if (_playOnReturn) _play();
+  }
+
+  void _play() {
+    // The song may finish loading after the guest has left.
+    if (_away) {
+      _playOnReturn = true;
+      return;
+    }
+    // play() only completes when playback stops, so it is not awaited.
+    unawaited(_guard(_player.play));
+  }
 
   /// Music is decorative: a failure must never break the invitation.
   Future<void> _guard(Future<void> Function() action) async {
